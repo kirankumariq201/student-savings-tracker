@@ -1,0 +1,761 @@
+/**
+ * MainApp.jsx
+ * The complete tracker UI — reads from and writes to the Zustand store
+ * (which syncs to Supabase in the background).
+ */
+import { useState, useMemo, useEffect, useRef } from 'react';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, Cell, PieChart, Pie, ResponsiveContainer } from 'recharts';
+import { useStore } from '../store/useStore.js';
+
+/* ── THEME ─────────────────────────────────────────────────── */
+const makeT = dark => ({
+  violet:'#6C5CE7', mint:'#00F0A8', coral:'#FF6584', amber:'#FDCB6E',
+  violetA:'rgba(108,92,231,.12)', mintA:'rgba(0,240,168,.12)',
+  coralA:'rgba(255,101,132,.12)', amberA:'rgba(253,203,110,.12)',
+  bg:    dark?'#0D0D1F':'#ECEEF9', card:  dark?'#1A1A30':'#FFFFFF',
+  text:  dark?'#ECEEF9':'#1E1E38', muted: dark?'#636E72':'#8892A4',
+  slate: dark?'#232340':'#F4F6FC', bdr:   dark?'rgba(255,255,255,.08)':'rgba(108,92,231,.10)',
+  inBg:  dark?'#232340':'#F4F6FC',
+});
+
+/* ── CATEGORIES ─────────────────────────────────────────────── */
+const CAT = {
+  Food:    {c:'#FF6584',a:'rgba(255,101,132,.10)',e:'🍱'},
+  Transit: {c:'#6C5CE7',a:'rgba(108,92,231,.10)', e:'🚇'},
+  Study:   {c:'#00B894',a:'rgba(0,184,148,.10)',  e:'📚'},
+  Fun:     {c:'#FDCB6E',a:'rgba(253,203,110,.10)',e:'🎮'},
+  Bills:   {c:'#A29BFE',a:'rgba(162,155,254,.10)',e:'💳'},
+  Income:  {c:'#55EFC4',a:'rgba(85,239,196,.10)', e:'💵'},
+  Savings: {c:'#00F0A8',a:'rgba(0,240,168,.10)',e:'🏦'},
+  Other:   {c:'#B2BEC3',a:'rgba(178,190,195,.10)',e:'📦'},
+};
+const C6 = ['#FF6584','#6C5CE7','#00B894','#FDCB6E','#A29BFE','#B2BEC3'];
+const CURRENCIES = [
+  {label:'INR ₹',sym:'₹'},{label:'USD $',sym:'$'},
+  {label:'AED د.إ',sym:'د.إ'},{label:'EUR €',sym:'€'},{label:'GBP £',sym:'£'},
+];
+const JAR_COLORS = ['#6C5CE7','#00F0A8','#FF6584','#FDCB6E','#A29BFE','#00B894','#F06292'];
+const JAR_ICONS  = ['💻','✈️','🛡️','🎓','🏠','🎵','🎮','📱','🏋️','🌏','💍','🎨','🚗','📷'];
+const KW = {
+  chai:'Food',tea:'Food',coffee:'Food',juice:'Food',canteen:'Food',
+  lunch:'Food',dinner:'Food',breakfast:'Food',snack:'Food',vada:'Food',
+  pizza:'Food',burger:'Food',maggi:'Food',samosa:'Food',dosa:'Food',biryani:'Food',
+  metro:'Transit',bus:'Transit',auto:'Transit',cab:'Transit',
+  uber:'Transit',ola:'Transit',train:'Transit',rickshaw:'Transit',
+  book:'Study',xerox:'Study',print:'Study',pen:'Study',pencil:'Study',
+  lab:'Study',stationery:'Study',notes:'Study',notebook:'Study',
+  movie:'Fun',game:'Fun',outing:'Fun',cafe:'Fun',party:'Fun',trip:'Fun',
+  recharge:'Bills',wifi:'Bills',bill:'Bills',rent:'Bills',hostel:'Bills',mobile:'Bills',
+};
+const BADGES_META = [
+  {id:'b1',name:'First Log',      e:'📝',goal:1, criteria:'Log your first expense'},
+  {id:'b2',name:'Weekend Warrior',e:'🏆',goal:3, criteria:'Stay under 50% limit 3 days in a row'},
+  {id:'b3',name:'Jar Starter',    e:'🫙',goal:1, criteria:'Create your first savings jar'},
+  {id:'b4',name:'Zero-Spend Hero',e:'⚡',goal:1, criteria:'Log zero spend for a full day'},
+  {id:'b5',name:'Sweep Champ',    e:'💸',goal:5, criteria:'Complete 5 EOD sweeps'},
+  {id:'b6',name:'Streak Master',  e:'🔥',goal:7, criteria:'Maintain a 7-day saving streak'},
+];
+
+/* ── HELPERS ────────────────────────────────────────────────── */
+const isToday  = iso => new Date(iso).toDateString() === new Date().toDateString();
+const dayOf    = iso => new Date(iso).toDateString();
+const hm       = iso => new Date(iso).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true});
+const f        = (n,s) => s + Math.round(n).toLocaleString('en-IN');
+const safeNum  = s => { const v=parseFloat(String(s).replace(/[^0-9.]/g,'')); return isFinite(v)&&v>0?Math.round(v*100)/100:null; };
+const dayLabel = iso => {
+  const d=new Date(iso),now=new Date();
+  if(d.toDateString()===now.toDateString()) return 'Today';
+  const y=new Date(now); y.setDate(y.getDate()-1);
+  if(d.toDateString()===y.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+};
+const spendEmoji = p => p>=80?'🤩':p>=65?'😊':p>=50?'🙂':p>=35?'😐':p>=20?'😕':p>=8?'😢':'😭';
+const spendMsg   = p => p>=80?'You\'re crushing it today!':p>=65?'Great spending control!':p>=50?'Doing well, keep it up':p>=35?'Getting a little tight':p>=20?'Slow down a bit':p>=8?'Running very low!':'Budget exhausted today 😬';
+
+/* ── CSS ────────────────────────────────────────────────────── */
+const CSS = `
+  @keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+  @keyframes slideUp{from{transform:translateY(100%);opacity:0}to{transform:translateY(0);opacity:1}}
+  @keyframes popIn{0%{transform:scale(.84);opacity:0}68%{transform:scale(1.04)}100%{transform:scale(1);opacity:1}}
+  @keyframes toastIn{from{transform:translateX(-50%) translateY(-16px);opacity:0}to{transform:translateX(-50%) translateY(0);opacity:1}}
+  @keyframes emojiBounce{0%{transform:scale(1)}40%{transform:scale(1.5)}70%{transform:scale(.9)}100%{transform:scale(1)}}
+  @keyframes confettiFall{0%{transform:translateY(0) rotate(0deg);opacity:1}100%{transform:translateY(110vh) rotate(720deg);opacity:0}}
+  @keyframes celebIn{0%{transform:scale(.5);opacity:0}60%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
+  @keyframes slideReveal{from{max-height:0;opacity:0}to{max-height:80px;opacity:1}}
+  input[type=number]::-webkit-outer-spin-button,
+  input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
+  ::-webkit-scrollbar{display:none}
+  button:active{transform:scale(.93)}
+`;
+const CC = ['#6C5CE7','#00F0A8','#FF6584','#FDCB6E','#A29BFE','#55EFC4','#fd79a8'];
+
+/* ── CONFETTI ───────────────────────────────────────────────── */
+function Confetti({milestone,onDone}){
+  const pieces=useMemo(()=>Array.from({length:55},(_,i)=>({
+    id:i,x:5+Math.random()*90,color:CC[i%7],delay:Math.random()*.6,
+    size:5+Math.random()*9,shape:i%3===0?'square':'circle',
+  })),[]);
+  useEffect(()=>{const t=setTimeout(onDone,2800);return()=>clearTimeout(t);},[]);
+  return <div style={{position:'fixed',inset:0,zIndex:500,pointerEvents:'none',overflow:'hidden'}}>
+    {pieces.map(p=><div key={p.id} style={{position:'absolute',left:`${p.x}%`,top:-20,width:p.size,height:p.size,borderRadius:p.shape==='circle'?'50%':3,background:p.color,animation:`confettiFall ${1.5+Math.random()}s ${p.delay}s ease-in forwards`}}/>)}
+    <div style={{position:'absolute',top:'30%',left:'50%',transform:'translateX(-50%)',textAlign:'center',animation:'celebIn .5s cubic-bezier(.34,1.56,.64,1)'}}>
+      <div style={{fontSize:60,marginBottom:8}}>🎉</div>
+      <div style={{fontSize:22,fontWeight:900,color:'#fff',textShadow:'0 2px 12px rgba(0,0,0,.4)',whiteSpace:'nowrap'}}>{milestone}% Goal Reached!</div>
+    </div>
+  </div>;
+}
+
+/* ── SMALL COMPONENTS ───────────────────────────────────────── */
+function Toast({msg,T,onDone}){useEffect(()=>{const t=setTimeout(onDone,2800);return()=>clearTimeout(t);},[]);return <div style={{position:'fixed',top:24,left:'50%',transform:'translateX(-50%)',background:T.text,color:T.card,borderRadius:24,padding:'11px 22px',fontSize:13,fontWeight:600,zIndex:9999,maxWidth:'90vw',whiteSpace:'nowrap',boxShadow:'0 8px 32px rgba(0,0,0,.25)',animation:'toastIn .32s cubic-bezier(.34,1.56,.64,1)'}}>{msg}</div>;}
+function Pill({label,value,color,T,onClick}){return <div onClick={onClick} style={{flex:1,background:color+'14',borderRadius:14,padding:'9px 6px',textAlign:'center',cursor:onClick?'pointer':'default'}}><div style={{fontSize:14,fontWeight:800,color}}>{value}</div><div style={{fontSize:9,fontWeight:600,color:T.muted,letterSpacing:'.5px',marginTop:1}}>{label.toUpperCase()}</div></div>;}
+function StatCard({emoji,label,value,color,T}){return <div style={{flex:1,background:T.card,borderRadius:20,padding:'14px 8px',textAlign:'center',border:`1px solid ${T.bdr}`}}><div style={{fontSize:24,marginBottom:5}}>{emoji}</div><div style={{fontSize:15,fontWeight:800,color}}>{value}</div><div style={{fontSize:10,color:T.muted,fontWeight:600,marginTop:2}}>{label}</div></div>;}
+function BSOverlay({children,onClose}){return <div style={{position:'fixed',inset:0,zIndex:200,background:'rgba(10,10,30,.55)',display:'flex',alignItems:'flex-end',justifyContent:'center'}} onClick={e=>e.target===e.currentTarget&&onClose()}>{children}</div>;}
+function COverlay({children,onClose}){return <div style={{position:'fixed',inset:0,zIndex:200,background:'rgba(10,10,30,.55)',display:'flex',alignItems:'center',justifyContent:'center',padding:20}} onClick={e=>e.target===e.currentTarget&&onClose()}>{children}</div>;}
+function MHead({title,onClose,T}){return <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'20px 20px 16px'}}><span style={{fontSize:18,fontWeight:800,color:T.text}}>{title}</span><button onClick={onClose} style={{background:'none',border:'none',fontSize:22,cursor:'pointer',color:T.muted}}>✕</button></div>;}
+
+/* ── GAUGE ──────────────────────────────────────────────────── */
+function Gauge({safe,limit,sym,T}){
+  const pct=Math.min(100,Math.max(0,limit>0?(safe/limit)*100:0));
+  const col=pct>50?T.mint:pct>25?T.amber:T.coral;
+  const fill=(pct/100)*263.9;
+  return <div style={{display:'flex',flexDirection:'column',alignItems:'center'}}>
+    <svg viewBox="0 0 200 112" style={{width:220,height:120,overflow:'visible'}}>
+      <path d="M 16 100 A 84 84 0 0 1 184 100" fill="none" stroke={T.bdr} strokeWidth="16" strokeLinecap="round"/>
+      <path d="M 16 100 A 84 84 0 0 1 184 100" fill="none" stroke={col} strokeWidth="8" strokeLinecap="round" opacity=".2" strokeDasharray={`${fill} 263.9`} style={{filter:'blur(5px)',transition:'stroke-dasharray .7s ease,stroke .4s'}}/>
+      <path d="M 16 100 A 84 84 0 0 1 184 100" fill="none" stroke={col} strokeWidth="16" strokeLinecap="round" strokeDasharray={`${fill} 263.9`} style={{transition:'stroke-dasharray .7s cubic-bezier(.4,0,.2,1),stroke .4s'}}/>
+      <text x="100" y="80" textAnchor="middle" fontSize="30" fontWeight="800" fill={T.text} fontFamily="-apple-system,sans-serif">{f(safe,sym)}</text>
+      <text x="100" y="97" textAnchor="middle" fontSize="9.5" fontWeight="600" fill={T.muted} fontFamily="-apple-system,sans-serif" letterSpacing="1.8">SAFE TO SPEND</text>
+    </svg>
+    <div style={{background:col+'1C',border:`1.5px solid ${col}44`,borderRadius:24,padding:'5px 18px',marginTop:-4,fontSize:12,fontWeight:700,color:pct>50?'#007A5E':pct>25?'#A36A00':'#B00020',transition:'all .4s'}}>{pct>50?'🌟 Looking Great!':pct>25?'🎯 Spend Wisely':'⚠️ Almost Gone!'}</div>
+  </div>;
+}
+
+/* ── BOTTOM NAV ─────────────────────────────────────────────── */
+function BottomNav({tab,setTab,T}){
+  const items=[{id:'home',e:'🏠',l:'Home'},{id:'jars',e:'🏦',l:'Jars'},{id:'analytics',e:'📊',l:'Analytics'},{id:'profile',e:'👤',l:'Profile'}];
+  return <div style={{position:'fixed',bottom:0,left:'50%',transform:'translateX(-50%)',width:'100%',maxWidth:430,background:T.card+'F5',borderTop:`1px solid ${T.bdr}`,display:'flex',padding:'8px 0 20px',zIndex:100,backdropFilter:'blur(16px)'}}>
+    {items.map(it=><button key={it.id} onClick={()=>setTab(it.id)} style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',gap:2,background:'none',border:'none',cursor:'pointer',padding:'4px 0',opacity:tab===it.id?1:.38,transition:'opacity .2s'}}>
+      <span style={{fontSize:22}}>{it.e}</span>
+      <span style={{fontSize:10,fontWeight:700,color:tab===it.id?T.violet:T.muted}}>{it.l}</span>
+    </button>)}
+  </div>;
+}
+
+/* ── TXN ROW ────────────────────────────────────────────────── */
+function TxnRow({t,onDelete,sym,T}){
+  const [show,setShow]=useState(false);
+  const cfg=CAT[t.category||t.cat]||CAT.Other;
+  return <div style={{marginBottom:7}}>
+    <div onClick={()=>setShow(s=>!s)} style={{display:'flex',alignItems:'center',gap:12,padding:'12px 14px',background:T.card,borderRadius:20,border:`1px solid ${show?T.coral+'44':T.bdr}`,cursor:'pointer',transition:'border .2s'}}>
+      <div style={{width:42,height:42,borderRadius:15,background:cfg.a,display:'flex',alignItems:'center',justifyContent:'center',fontSize:20,flexShrink:0}}>{cfg.e}</div>
+      <div style={{flex:1,minWidth:0}}>
+        <div style={{fontSize:14,fontWeight:600,color:T.text,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{t.label}</div>
+        <div style={{fontSize:11,color:T.muted}}>{t.category||t.cat} · {hm(t.created_at||t.ts)}</div>
+      </div>
+      <div style={{fontSize:14,fontWeight:800,flexShrink:0,color:t.type==='expense'?T.coral:T.mint}}>{t.type==='expense'?'-':'+'}{sym}{t.amount||t.amt}</div>
+    </div>
+    {show&&<div style={{animation:'slideReveal .2s ease',overflow:'hidden'}}>
+      <button onClick={()=>onDelete(t.id)} style={{width:'100%',padding:'8px 14px',marginTop:4,background:T.coral+'14',border:`1px solid ${T.coral}33`,borderRadius:14,fontSize:13,fontWeight:700,color:T.coral,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',gap:6}}>
+        🗑️ Delete this transaction
+      </button>
+    </div>}
+  </div>;
+}
+
+/* ── MODAL: QUICK LOG EDIT ──────────────────────────────────── */
+function QLEditModal({item,onSave,onDelete,onClose,T}){
+  const isNew=!item.id;
+  const [label,setLabel]=useState(item.label||'');const [amt,setAmt]=useState(String(item.amount||item.amt||30));
+  const [cat,setCat]=useState(item.category||item.cat||'Food');const [em,setEm]=useState(item.emoji||item.e||'⭐');
+  const cats=['Food','Transit','Study','Fun','Bills','Other'];
+  return <BSOverlay onClose={onClose}><div style={{background:T.card,width:'100%',maxWidth:430,borderRadius:'28px 28px 0 0',padding:'0 0 36px',animation:'slideUp .35s cubic-bezier(.4,0,.2,1)'}}>
+    <MHead title={isNew?'Add Quick Log':'Edit Quick Log'} onClose={onClose} T={T}/>
+    <div style={{padding:'0 20px',display:'flex',flexDirection:'column',gap:12}}>
+      <div style={{display:'flex',gap:10}}>
+        <div><div style={{fontSize:10,fontWeight:700,color:T.muted,marginBottom:5}}>ICON</div>
+          <input value={em} onChange={e=>setEm(e.target.value)} maxLength={2} style={{width:56,padding:'12px 6px',background:T.inBg,border:`1px solid ${T.bdr}`,borderRadius:14,fontSize:22,textAlign:'center',outline:'none',color:T.text,boxSizing:'border-box'}}/></div>
+        <div style={{flex:1}}><div style={{fontSize:10,fontWeight:700,color:T.muted,marginBottom:5}}>LABEL</div>
+          <input value={label} onChange={e=>setLabel(e.target.value)} placeholder="e.g. Chai, Bus…" style={{width:'100%',padding:'12px 14px',background:T.inBg,border:`1px solid ${T.bdr}`,borderRadius:14,fontSize:15,outline:'none',color:T.text,boxSizing:'border-box'}}/></div>
+      </div>
+      <div><div style={{fontSize:10,fontWeight:700,color:T.muted,marginBottom:5}}>DEFAULT AMOUNT</div>
+        <input type="number" value={amt} onChange={e=>setAmt(e.target.value)} style={{width:'100%',padding:'12px 14px',background:T.inBg,border:`1.5px solid ${T.violet}33`,borderRadius:14,fontSize:20,fontWeight:800,color:T.violet,outline:'none',boxSizing:'border-box'}}/></div>
+      <div><div style={{fontSize:10,fontWeight:700,color:T.muted,marginBottom:8}}>CATEGORY</div>
+        <div style={{display:'flex',flexWrap:'wrap',gap:7}}>{cats.map(c=><button key={c} onClick={()=>setCat(c)} style={{padding:'7px 14px',background:cat===c?CAT[c].c:CAT[c].a,color:cat===c?'#fff':CAT[c].c,border:'none',borderRadius:20,fontSize:12,fontWeight:700,cursor:'pointer',display:'flex',alignItems:'center',gap:4}}>{CAT[c].e} {c}</button>)}</div></div>
+      <button onClick={()=>onSave({...item,id:item.id||null,label:label||'Item',amount:parseFloat(amt)||30,category:cat,emoji:em||'⭐'})} style={{padding:'14px',background:`linear-gradient(135deg,${T.violet},#9B8FFB)`,border:'none',borderRadius:18,fontSize:15,fontWeight:700,color:'#fff',cursor:'pointer'}}>{isNew?'Add Shortcut':'Save Changes'}</button>
+      {!isNew&&<button onClick={()=>onDelete(item.id)} style={{padding:'12px',background:'none',border:`1px solid ${T.coral}44`,borderRadius:18,fontSize:14,fontWeight:600,color:T.coral,cursor:'pointer'}}>Delete Shortcut</button>}
+    </div>
+  </div></BSOverlay>;
+}
+
+/* ── MODAL: CREATE JAR ──────────────────────────────────────── */
+function CreateJarModal({onClose,onCreate,T}){
+  const [name,setName]=useState('');const [icon,setIcon]=useState('🏦');
+  const [color,setColor]=useState('#6C5CE7');const [target,setTarget]=useState('');const [date,setDate]=useState('2027-12-31');
+  const ok=name.trim()&&parseFloat(target)>0;
+  return <BSOverlay onClose={onClose}><div style={{background:T.card,width:'100%',maxWidth:430,borderRadius:'28px 28px 0 0',maxHeight:'92vh',overflowY:'auto',animation:'slideUp .35s cubic-bezier(.4,0,.2,1)'}}>
+    <MHead title="Create New Jar" onClose={onClose} T={T}/>
+    <div style={{padding:'0 20px 36px',display:'flex',flexDirection:'column',gap:14}}>
+      <div style={{display:'flex',alignItems:'center',gap:12,padding:14,background:color+'14',borderRadius:20,border:`1.5px solid ${color}33`}}>
+        <div style={{width:52,height:52,borderRadius:17,background:color+'22',border:`2px solid ${color}44`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:26}}>{icon}</div>
+        <div><div style={{fontSize:16,fontWeight:800,color:T.text}}>{name||'Jar Name'}</div><div style={{fontSize:12,color:T.muted}}>Goal: {target?'₹'+target:'₹0'}</div></div>
+      </div>
+      {[{lbl:'JAR NAME',val:name,set:setName,ph:'e.g. Goa Trip, New Phone…',type:'text'},{lbl:'TARGET AMOUNT (₹)',val:target,set:setTarget,ph:'e.g. 5000',type:'number'}].map(r=><div key={r.lbl}>
+        <div style={{fontSize:10,fontWeight:700,color:T.muted,marginBottom:5}}>{r.lbl}</div>
+        <input type={r.type} placeholder={r.ph} value={r.val} onChange={e=>r.set(e.target.value)} style={{width:'100%',padding:'12px 14px',background:T.inBg,border:`1px solid ${T.bdr}`,borderRadius:14,fontSize:15,outline:'none',color:T.text,boxSizing:'border-box'}}/>
+      </div>)}
+      <div><div style={{fontSize:10,fontWeight:700,color:T.muted,marginBottom:5}}>TARGET DATE</div>
+        <input type="date" value={date} onChange={e=>setDate(e.target.value)} style={{width:'100%',padding:'12px 14px',background:T.inBg,border:`1px solid ${T.bdr}`,borderRadius:14,fontSize:14,outline:'none',color:T.text,boxSizing:'border-box'}}/></div>
+      <div><div style={{fontSize:10,fontWeight:700,color:T.muted,marginBottom:8}}>ICON</div>
+        <div style={{display:'flex',flexWrap:'wrap',gap:8}}>{JAR_ICONS.map(ic=><button key={ic} onClick={()=>setIcon(ic)} style={{width:42,height:42,borderRadius:13,fontSize:20,cursor:'pointer',background:icon===ic?color+'22':T.inBg,border:`2px solid ${icon===ic?color:T.bdr}`}}>{ic}</button>)}</div></div>
+      <div><div style={{fontSize:10,fontWeight:700,color:T.muted,marginBottom:8}}>COLOR</div>
+        <div style={{display:'flex',gap:10,flexWrap:'wrap'}}>{JAR_COLORS.map(c=><button key={c} onClick={()=>setColor(c)} style={{width:36,height:36,borderRadius:'50%',background:c,border:'none',cursor:'pointer',boxShadow:color===c?`0 0 0 2px ${T.card}, 0 0 0 4px ${c}`:undefined}}/>)}</div></div>
+      <button disabled={!ok} onClick={()=>{onCreate({name:name.trim(),icon,color,target_amount:parseFloat(target),current_balance:0,target_date:date,position:0});onClose();}} style={{padding:'15px',background:ok?`linear-gradient(135deg,${T.violet},#9B8FFB)`:'#ccc',border:'none',borderRadius:18,fontSize:15,fontWeight:700,color:ok?'#fff':'#999',cursor:ok?'pointer':'not-allowed'}}>✨ Create Jar</button>
+    </div>
+  </div></BSOverlay>;
+}
+
+/* ── MODAL: TRANSACTION ─────────────────────────────────────── */
+function TxnModal({onClose,onAdd,T,sym,initCat,initAmt,initLbl}){
+  const [amt,setAmt]=useState(initAmt||'');const [cat,setCat]=useState(initCat||'Food');
+  const [lbl,setLbl]=useState(initLbl||'');const [splitN,setSplitN]=useState(1);const [showSplit,setShowSplit]=useState(false);
+  const val=safeNum(amt);const splitVal=val&&splitN>1?Math.ceil(val/splitN*100)/100:val;
+  const keys=['1','2','3','4','5','6','7','8','9','AC','0','⌫'];
+  const cats=['Food','Transit','Study','Fun','Bills','Income','Other'];
+  const tap=k=>{if(k==='⌫')setAmt(a=>a.slice(0,-1));else if(k==='AC')setAmt('');else if(k==='.'&&amt.includes('.'))return;else setAmt(a=>a+k);};
+  const handleLbl=e=>{setLbl(e.target.value);const kw=Object.keys(KW).find(k=>e.target.value.toLowerCase().includes(k));if(kw)setCat(KW[kw]);};
+  const submit=()=>{
+    const finalAmt=splitN>1?splitVal:val;if(!finalAmt||finalAmt<=0)return;
+    if(cat==='Income')onAdd({amount:finalAmt,category:'Income',label:lbl||'Income',type:'income'});
+    else onAdd({amount:finalAmt,category:cat,label:lbl||cat+(splitN>1?` (1/${splitN})`:''),type:'expense'});
+    onClose();
+  };
+  return <BSOverlay onClose={onClose}><div style={{background:T.card,width:'100%',maxWidth:430,borderRadius:'28px 28px 0 0',padding:'0 0 32px',animation:'slideUp .35s cubic-bezier(.4,0,.2,1)'}}>
+    <div style={{display:'flex',justifyContent:'space-between',padding:'20px 20px 14px',alignItems:'center'}}>
+      <span style={{fontSize:18,fontWeight:800,color:T.text}}>Add Transaction</span>
+      <div style={{display:'flex',gap:8,alignItems:'center'}}>
+        <button onClick={()=>setShowSplit(s=>!s)} style={{background:showSplit?T.violet:T.inBg,border:`1.5px solid ${showSplit?T.violet:T.bdr}`,borderRadius:14,padding:'6px 12px',fontSize:12,fontWeight:700,color:showSplit?'#fff':T.muted,cursor:'pointer'}}>÷ Split</button>
+        <button onClick={onClose} style={{background:'none',border:'none',fontSize:22,cursor:'pointer',color:T.muted}}>✕</button>
+      </div>
+    </div>
+    {showSplit&&<div style={{margin:'0 20px 12px',padding:'12px 16px',background:T.violet+'0D',borderRadius:16,border:`1px solid ${T.violet}22`}}>
+      <div style={{fontSize:11,fontWeight:700,color:T.muted,marginBottom:8}}>SPLIT AMONG</div>
+      <div style={{display:'flex',gap:8}}>{[2,3,4,5].map(n=><button key={n} onClick={()=>setSplitN(n)} style={{flex:1,padding:'8px',background:splitN===n?T.violet:T.inBg,border:`1.5px solid ${splitN===n?T.violet:T.bdr}`,borderRadius:12,fontSize:14,fontWeight:700,color:splitN===n?'#fff':T.muted,cursor:'pointer'}}>{n} ppl</button>)}</div>
+      {val&&splitN>1&&<div style={{marginTop:8,fontSize:12,color:T.violet,fontWeight:600}}>Your share: {sym}{splitVal} (of {sym}{val} total)</div>}
+    </div>}
+    <div style={{margin:'0 20px 12px',padding:'14px 20px',background:T.violet+'0D',borderRadius:20,border:`2px solid ${T.violet}2A`,textAlign:'center'}}>
+      <div style={{fontSize:38,fontWeight:900,color:T.violet,letterSpacing:-1}}>{sym}{splitN>1?(splitVal??0):(val??0)}</div>
+    </div>
+    <div style={{padding:'0 20px 10px'}}><input placeholder="What's this for? (auto-suggests category)" value={lbl} onChange={handleLbl} style={{width:'100%',padding:'10px 14px',background:T.inBg,border:`1px solid ${T.bdr}`,borderRadius:14,fontSize:14,color:T.text,outline:'none',boxSizing:'border-box'}}/>
+      {lbl&&Object.keys(KW).some(k=>lbl.toLowerCase().includes(k))&&<div style={{fontSize:11,color:T.violet,fontWeight:600,marginTop:4,paddingLeft:4}}>✨ Category auto-set to {cat}</div>}
+    </div>
+    <div style={{display:'flex',gap:7,padding:'0 20px 10px',overflowX:'auto'}}>{cats.map(c=><button key={c} onClick={()=>setCat(c)} style={{flexShrink:0,padding:'7px 13px',background:cat===c?CAT[c].c:CAT[c].a,color:cat===c?'#fff':CAT[c].c,border:'none',borderRadius:20,fontSize:11,fontWeight:700,cursor:'pointer',display:'flex',alignItems:'center',gap:3,transition:'all .18s'}}>{CAT[c].e} {c}</button>)}</div>
+    {cat==='Income'&&<div style={{margin:'0 20px 10px',padding:'10px 14px',background:T.mintA,borderRadius:14,fontSize:12,color:'#007A5E',fontWeight:600}}>💵 Boosts today's available budget</div>}
+    <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:8,padding:'0 20px 14px'}}>{keys.map(k=><button key={k} onClick={()=>tap(k)} style={{padding:'17px',border:'none',borderRadius:18,background:k==='AC'?T.coral+'15':k==='⌫'?T.amber+'15':T.inBg,fontSize:k==='⌫'?20:22,fontWeight:isNaN(k)&&k!=='.'?700:600,color:k==='AC'?T.coral:k==='⌫'?T.amber:T.text,cursor:'pointer'}}>{k}</button>)}</div>
+    <div style={{padding:'0 20px'}}><button onClick={submit} style={{width:'100%',padding:'16px',background:(splitN>1?splitVal:val)>0?`linear-gradient(135deg,${T.violet},#9B8FFB)`:'#CCC',border:'none',borderRadius:20,fontSize:15,fontWeight:700,color:(splitN>1?splitVal:val)>0?'#fff':'#999',cursor:(splitN>1?splitVal:val)>0?'pointer':'not-allowed'}}>{cat==='Income'?`➕ Add ${sym}${val??0} to Today's Budget`:`Log ${sym}${splitN>1?(splitVal??0):(val??0)} — ${cat} ${CAT[cat].e}`}</button></div>
+  </div></BSOverlay>;
+}
+
+/* ── MODAL: EOD SWEEP ───────────────────────────────────────── */
+function SweepModal({safe,jars,onSweep,onClose,T,sym}){
+  const [amounts,setAmounts]=useState({});
+  const total=Object.values(amounts).reduce((s,v)=>s+(parseFloat(v)||0),0);
+  const rem=Math.max(0,safe-total);
+  const setA=(id,v)=>setAmounts(p=>({...p,[id]:v}));
+  const autoFill=()=>{if(!jars.length)return;const needy=jars.filter(j=>j.current_balance<j.target_amount);if(!needy.length){setAmounts({[jars[0].id]:String(safe)});return;}const each=Math.floor(safe/needy.length);const res={};needy.forEach((j,i)=>{res[j.id]=i===needy.length-1?String(safe-each*(needy.length-1)):String(each);});setAmounts(res);};
+  return <BSOverlay onClose={onClose}><div style={{background:T.card,width:'100%',maxWidth:430,borderRadius:'28px 28px 0 0',maxHeight:'90vh',overflowY:'auto',animation:'slideUp .35s cubic-bezier(.4,0,.2,1)'}}>
+    <MHead title="EOD Sweep" onClose={onClose} T={T}/>
+    <div style={{padding:'0 20px 36px',display:'flex',flexDirection:'column',gap:12}}>
+      <div style={{background:T.mintA,border:`1.5px solid ${T.mint}33`,borderRadius:20,padding:14,textAlign:'center'}}><div style={{fontSize:26,marginBottom:4}}>💸</div><div style={{fontSize:22,fontWeight:800,color:T.text}}>{sym}{safe} unspent today</div><div style={{fontSize:13,color:T.muted}}>Allocate across your jars</div></div>
+      <div><div style={{display:'flex',justifyContent:'space-between',fontSize:12,marginBottom:6}}><span style={{color:T.muted}}>Allocated: <b style={{color:T.violet}}>{sym}{Math.round(total)}</b></span><span style={{color:T.muted}}>Remaining: <b style={{color:rem>0?T.mint:T.coral}}>{sym}{Math.round(rem)}</b></span></div><div style={{height:8,background:T.slate,borderRadius:8,overflow:'hidden'}}><div style={{height:'100%',width:`${Math.min(100,(total/safe)*100)}%`,background:`linear-gradient(90deg,${T.violet},${T.mint})`,borderRadius:8,transition:'width .3s'}}/></div></div>
+      <button onClick={autoFill} style={{padding:'10px',background:T.violetA,border:`1px solid ${T.violet}33`,borderRadius:14,fontSize:13,fontWeight:700,color:T.violet,cursor:'pointer'}}>⚡ Auto-distribute equally</button>
+      {jars.map(j=>{const pct=Math.min(100,Math.round((j.current_balance/j.target_amount)*100));return <div key={j.id} style={{padding:14,borderRadius:20,background:amounts[j.id]?j.color+'12':T.slate,border:`1.5px solid ${amounts[j.id]?j.color+'44':T.bdr}`}}>
+        <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:10}}><span style={{fontSize:24}}>{j.icon}</span><div style={{flex:1}}><div style={{fontSize:14,fontWeight:700,color:T.text}}>{j.name}</div><div style={{fontSize:11,color:T.muted}}>{pct}% full · {sym}{j.current_balance}/{sym}{j.target_amount}</div></div></div>
+        <div style={{display:'flex',gap:8}}><input type="number" placeholder="0" value={amounts[j.id]||''} onChange={e=>setA(j.id,e.target.value)} style={{flex:1,padding:'10px 14px',background:T.card,border:`1.5px solid ${amounts[j.id]?j.color:T.bdr}`,borderRadius:14,fontSize:18,fontWeight:700,color:j.color,outline:'none',boxSizing:'border-box'}}/><button onClick={()=>setA(j.id,String(Math.floor(rem+(parseFloat(amounts[j.id])||0))))} style={{padding:'10px 12px',background:j.color+'14',border:`1px solid ${j.color}33`,borderRadius:14,fontSize:11,fontWeight:700,color:j.color,cursor:'pointer'}}>Max</button></div>
+      </div>;})}
+      <button disabled={total<=0||total>safe} onClick={()=>onSweep(amounts)} style={{padding:'16px',background:total>0&&total<=safe?`linear-gradient(135deg,${T.mint},#00C98E)`:'#ccc',border:'none',borderRadius:20,fontSize:15,fontWeight:700,color:total>0&&total<=safe?'#003D2E':'#999',cursor:total>0&&total<=safe?'pointer':'not-allowed'}}>✨ Sweep {sym}{Math.round(total)} to Vaults</button>
+      <button onClick={onClose} style={{padding:'12px',background:'none',border:'none',fontSize:14,color:T.muted,cursor:'pointer'}}>Skip for now</button>
+    </div>
+  </div></BSOverlay>;
+}
+
+/* ── MODAL: DEPOSIT ─────────────────────────────────────────── */
+function DepositModal({jar,onDeposit,onClose,T,sym}){
+  const [amt,setAmt]=useState('');const val=parseFloat(amt)||0;
+  return <COverlay onClose={onClose}><div style={{background:T.card,width:'100%',maxWidth:360,borderRadius:28,padding:24,animation:'popIn .35s cubic-bezier(.34,1.56,.64,1)'}} onClick={e=>e.stopPropagation()}>
+    <div style={{textAlign:'center',marginBottom:18}}><div style={{fontSize:42}}>{jar.icon}</div><div style={{fontSize:20,fontWeight:800,color:T.text,marginTop:8}}>{jar.name}</div></div>
+    <input type="number" placeholder={sym+' Enter amount…'} value={amt} onChange={e=>setAmt(e.target.value)} style={{width:'100%',padding:'14px',background:jar.color+'0D',border:`2px solid ${jar.color}33`,borderRadius:16,fontSize:22,fontWeight:700,color:jar.color,textAlign:'center',outline:'none',boxSizing:'border-box',marginBottom:12}}/>
+    <div style={{display:'flex',gap:8,marginBottom:18}}>{[50,100,200,500].map(n=><button key={n} onClick={()=>setAmt(String(n))} style={{flex:1,padding:'9px 4px',background:jar.color+'0D',border:`1px solid ${jar.color}2A`,borderRadius:12,fontSize:13,fontWeight:700,color:jar.color,cursor:'pointer'}}>{sym}{n}</button>)}</div>
+    <button onClick={()=>{if(val>0){onDeposit(jar.id,val);onClose();}}} style={{width:'100%',padding:'14px',background:`linear-gradient(135deg,${jar.color},${jar.color}BB)`,border:'none',borderRadius:16,fontSize:16,fontWeight:700,color:'#fff',cursor:'pointer',marginBottom:8}}>+ Deposit {val>0?f(val,sym):`${sym}0`}</button>
+    <button onClick={onClose} style={{width:'100%',padding:'10px',background:'none',border:'none',fontSize:14,color:T.muted,cursor:'pointer'}}>Cancel</button>
+  </div></COverlay>;
+}
+
+/* ── MODAL: BADGE ───────────────────────────────────────────── */
+function BadgeModal({badge,meta,onClose,T}){
+  const pct=Math.round((badge.progress/(meta?.goal||1))*100);
+  return <COverlay onClose={onClose}><div style={{background:T.card,width:'100%',maxWidth:320,borderRadius:28,padding:28,textAlign:'center',animation:'popIn .35s cubic-bezier(.34,1.56,.64,1)'}} onClick={e=>e.stopPropagation()}>
+    <div style={{fontSize:56,marginBottom:12,filter:badge.earned_at?'none':'grayscale(.7)'}}>{meta?.e}</div>
+    <div style={{fontSize:20,fontWeight:800,color:T.text,marginBottom:6}}>{meta?.name}</div>
+    <div style={{fontSize:13,color:T.muted,marginBottom:18}}>{meta?.criteria}</div>
+    {badge.earned_at?<div style={{background:T.mintA,border:`1.5px solid ${T.mint}44`,borderRadius:18,padding:10,fontSize:14,fontWeight:700,color:'#007A5E'}}>🏆 Achievement Unlocked!</div>
+    :<div><div style={{display:'flex',justifyContent:'space-between',fontSize:12,color:T.muted,marginBottom:6}}><span>Progress</span><span style={{fontWeight:700,color:T.violet}}>{badge.progress} / {meta?.goal}</span></div>
+      <div style={{height:10,background:T.slate,borderRadius:8,overflow:'hidden',marginBottom:8}}><div style={{height:'100%',width:`${pct}%`,background:`linear-gradient(90deg,${T.violet},#9B8FFB)`,borderRadius:8}}/></div>
+      <div style={{fontSize:12,color:T.muted}}>{pct}% — keep going!</div></div>}
+    <button onClick={onClose} style={{width:'100%',padding:'12px',background:'none',border:`1px solid ${T.bdr}`,borderRadius:16,fontSize:14,color:T.muted,cursor:'pointer',marginTop:16}}>Close</button>
+  </div></COverlay>;
+}
+
+/* ── MODAL: LIMIT ───────────────────────────────────────────── */
+function LimitModal({current,onSave,onClose,T,sym}){
+  const [val,setVal]=useState(String(current));const [boost,setBoost]=useState('');
+  return <COverlay onClose={onClose}><div style={{background:T.card,width:'100%',maxWidth:380,borderRadius:28,padding:24,animation:'popIn .35s cubic-bezier(.34,1.56,.64,1)'}} onClick={e=>e.stopPropagation()}>
+    <div style={{fontSize:18,fontWeight:800,color:T.text,marginBottom:16}}>✏️ Daily Budget</div>
+    <div style={{marginBottom:14}}><div style={{fontSize:10,fontWeight:700,color:T.muted,marginBottom:5}}>SET DAILY LIMIT</div>
+      <input type="number" value={val} onChange={e=>setVal(e.target.value)} style={{width:'100%',padding:'14px',background:T.inBg,border:`2px solid ${T.violet}33`,borderRadius:16,fontSize:22,fontWeight:800,color:T.violet,outline:'none',boxSizing:'border-box',textAlign:'center'}}/></div>
+    <div style={{background:T.mintA,border:`1px solid ${T.mint}33`,borderRadius:16,padding:14,marginBottom:16}}>
+      <div style={{fontSize:12,fontWeight:700,color:'#007A5E',marginBottom:6}}>💵 Got extra money today?</div>
+      <div style={{fontSize:11,color:T.muted,marginBottom:8}}>Add to today's budget (doesn't change daily limit)</div>
+      <input type="number" placeholder={`${sym} Amount received…`} value={boost} onChange={e=>setBoost(e.target.value)} style={{width:'100%',padding:'10px 14px',background:T.card,border:`1px solid ${T.mint}44`,borderRadius:12,fontSize:16,fontWeight:700,color:T.mint,outline:'none',boxSizing:'border-box'}}/>
+    </div>
+    <button onClick={()=>{onSave(parseFloat(val)||current,parseFloat(boost)||0);onClose();}} style={{width:'100%',padding:'14px',background:`linear-gradient(135deg,${T.violet},#9B8FFB)`,border:'none',borderRadius:18,fontSize:15,fontWeight:700,color:'#fff',cursor:'pointer',marginBottom:8}}>Save</button>
+    <button onClick={onClose} style={{width:'100%',padding:'10px',background:'none',border:'none',fontSize:14,color:T.muted,cursor:'pointer'}}>Cancel</button>
+  </div></COverlay>;
+}
+
+/* ── SETTING ROW ────────────────────────────────────────────── */
+function SettingRow({label,value,prefix='',field,type,T,onChange}){
+  const [editing,setEditing]=useState(false);const [val,setVal]=useState(String(value));
+  if(type==='currency')return <div style={{padding:'14px 16px',background:T.card,borderRadius:18,marginBottom:8,border:`1px solid ${T.bdr}`}}>
+    <div style={{fontSize:11,fontWeight:700,color:T.muted,marginBottom:10}}>CURRENCY</div>
+    <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{CURRENCIES.map(c=><button key={c.sym} onClick={()=>onChange(field,c.sym)} style={{padding:'8px 14px',background:value===c.sym?T.violet:T.slate,color:value===c.sym?'#fff':T.muted,border:`1.5px solid ${value===c.sym?T.violet:T.bdr}`,borderRadius:14,fontSize:13,fontWeight:700,cursor:'pointer'}}>{c.label}</button>)}</div>
+  </div>;
+  if(type==='toggle')return <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'14px 16px',background:T.card,borderRadius:18,marginBottom:8,border:`1px solid ${T.bdr}`}}>
+    <span style={{fontSize:14,color:T.text,fontWeight:500}}>{label}</span>
+    <button onClick={()=>onChange(field,!value)} style={{width:48,height:26,borderRadius:13,border:'none',cursor:'pointer',background:value?T.mint:'#CCC',position:'relative',transition:'background .3s'}}><div style={{position:'absolute',top:3,left:value?22:3,width:20,height:20,borderRadius:'50%',background:'#fff',transition:'left .3s'}}/></button>
+  </div>;
+  return <div style={{padding:'14px 16px',background:T.card,borderRadius:18,marginBottom:8,border:`1px solid ${editing?T.violet:T.bdr}`,transition:'border .2s'}}>
+    {editing?<div style={{display:'flex',gap:8,alignItems:'center'}}><div style={{flex:1}}><div style={{fontSize:10,fontWeight:700,color:T.violet,marginBottom:4}}>{label?.toUpperCase()}</div><input type={type||'text'} value={val} onChange={e=>setVal(e.target.value)} autoFocus style={{width:'100%',padding:'8px 0',background:'none',border:'none',fontSize:18,fontWeight:800,color:T.violet,outline:'none'}}/></div>
+      <button onClick={()=>{const n=type==='number'?parseFloat(val):val;if(n)onChange(field,n);setEditing(false);}} style={{width:36,height:36,borderRadius:12,background:T.mintA,border:`1px solid ${T.mint}33`,color:'#007A5E',fontSize:18,cursor:'pointer'}}>✓</button>
+      <button onClick={()=>{setVal(String(value));setEditing(false);}} style={{width:36,height:36,borderRadius:12,background:T.coralA,border:`1px solid ${T.coral}33`,color:T.coral,fontSize:18,cursor:'pointer'}}>✕</button>
+    </div>:<div onClick={()=>setEditing(true)} style={{display:'flex',justifyContent:'space-between',alignItems:'center',cursor:'pointer'}}>
+      <span style={{fontSize:14,color:T.text,fontWeight:500}}>{label}</span>
+      <div style={{display:'flex',alignItems:'center',gap:6}}><span style={{fontSize:14,fontWeight:800,color:T.violet}}>{prefix}{value}</span><span style={{fontSize:11,color:T.muted}}>✏️</span></div>
+    </div>}
+  </div>;
+}
+
+/* ── FIRST-RUN WELCOME (shown once per new account) ─────────── */
+function Onboarding({settings,onDone,T}){
+  const [name,setName]=useState(settings?.name||'');
+  const [course,setCourse]=useState(settings?.course||'');
+  const [branch,setBranch]=useState(settings?.branch||'');
+  const [limit,setLimit]=useState(String(settings?.daily_limit||500));
+  const [monthly,setMonthly]=useState(String(settings?.monthly_budget||15000));
+  const [currency,setCurrency]=useState(settings?.currency||'₹');
+  const ok=name.trim()&&parseFloat(limit)>0&&parseFloat(monthly)>0;
+  const box={width:'100%',padding:'13px 14px',background:T.inBg,border:`1px solid ${T.bdr}`,borderRadius:14,fontSize:15,outline:'none',color:T.text,boxSizing:'border-box'};
+  const lbl={fontSize:10,fontWeight:700,color:T.muted,marginBottom:5};
+  return <div style={{position:'fixed',inset:0,zIndex:300,background:T.bg,overflowY:'auto'}}>
+    <div style={{maxWidth:430,margin:'0 auto',padding:'48px 20px 40px'}}>
+      <div style={{fontSize:44,marginBottom:8}}>👋</div>
+      <div style={{fontSize:24,fontWeight:900,color:T.text}}>Welcome! Let's set you up</div>
+      <div style={{fontSize:14,color:T.muted,margin:'6px 0 22px'}}>Your account starts fresh — only you can see this data.</div>
+      <div style={{display:'flex',flexDirection:'column',gap:14}}>
+        <div><div style={lbl}>YOUR NAME</div><input value={name} onChange={e=>setName(e.target.value)} placeholder="Your name" style={box}/></div>
+        <div style={{display:'flex',gap:10}}>
+          <div style={{flex:1}}><div style={lbl}>COURSE</div><input value={course} onChange={e=>setCourse(e.target.value)} placeholder="BTech" style={box}/></div>
+          <div style={{flex:1}}><div style={lbl}>BRANCH</div><input value={branch} onChange={e=>setBranch(e.target.value)} placeholder="Data Science" style={box}/></div>
+        </div>
+        <div><div style={lbl}>CURRENCY</div>
+          <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{CURRENCIES.map(c=><button key={c.sym} onClick={()=>setCurrency(c.sym)} style={{padding:'8px 14px',background:currency===c.sym?T.violet:T.slate,color:currency===c.sym?'#fff':T.muted,border:`1.5px solid ${currency===c.sym?T.violet:T.bdr}`,borderRadius:14,fontSize:13,fontWeight:700,cursor:'pointer'}}>{c.label}</button>)}</div></div>
+        <div><div style={lbl}>DAILY SPENDING LIMIT</div><input type="number" value={limit} onChange={e=>setLimit(e.target.value)} style={{...box,fontSize:20,fontWeight:800,color:T.violet}}/></div>
+        <div><div style={lbl}>MONTHLY BUDGET</div><input type="number" value={monthly} onChange={e=>setMonthly(e.target.value)} style={{...box,fontSize:20,fontWeight:800,color:T.violet}}/></div>
+        <button disabled={!ok} onClick={()=>onDone({name:name.trim(),course:course.trim(),branch:branch.trim(),currency,daily_limit:parseFloat(limit),monthly_budget:parseFloat(monthly),onboarded:true})} style={{marginTop:6,padding:'16px',background:ok?`linear-gradient(135deg,${T.violet},#9B8FFB)`:'#ccc',border:'none',borderRadius:20,fontSize:16,fontWeight:700,color:ok?'#fff':'#999',cursor:ok?'pointer':'not-allowed'}}>Start saving 🚀</button>
+      </div>
+    </div>
+  </div>;
+}
+
+/* ── MODAL: PROFILE EDIT ────────────────────────────────────── */
+function ProfileEditModal({settings,onSave,onClose,T}){
+  const [name,setName]=useState(settings?.name||'');
+  const [course,setCourse]=useState(settings?.course||'');
+  const [branch,setBranch]=useState(settings?.branch||'');
+  const fields=[{lbl:'FULL NAME',v:name,set:setName,ph:'Your name'},{lbl:'COURSE',v:course,set:setCourse,ph:'e.g. BTech, BSc'},{lbl:'BRANCH / MAJOR',v:branch,set:setBranch,ph:'e.g. Data Science, CS'}];
+  return <BSOverlay onClose={onClose}><div style={{background:T.card,width:'100%',maxWidth:430,borderRadius:'28px 28px 0 0',padding:'0 0 36px',animation:'slideUp .35s cubic-bezier(.4,0,.2,1)'}}>
+    <MHead title="Edit Profile" onClose={onClose} T={T}/>
+    <div style={{padding:'0 20px',display:'flex',flexDirection:'column',gap:14}}>
+      {fields.map(r=><div key={r.lbl}><div style={{fontSize:10,fontWeight:700,color:T.muted,marginBottom:5}}>{r.lbl}</div>
+        <input placeholder={r.ph} value={r.v} onChange={e=>r.set(e.target.value)} style={{width:'100%',padding:'13px 14px',background:T.inBg,border:`1px solid ${T.bdr}`,borderRadius:14,fontSize:15,outline:'none',color:T.text,boxSizing:'border-box'}}/></div>)}
+      <button onClick={()=>{onSave({name:name.trim(),course:course.trim(),branch:branch.trim()});onClose();}} style={{padding:'15px',background:`linear-gradient(135deg,${T.violet},#9B8FFB)`,border:'none',borderRadius:18,fontSize:15,fontWeight:700,color:'#fff',cursor:'pointer'}}>Save Profile</button>
+    </div>
+  </div></BSOverlay>;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   MAIN APP COMPONENT
+══════════════════════════════════════════════════════════════ */
+export default function MainApp({ onSignOut, userEmail, userAvatar }) {
+  /* ── store ── */
+  const { txns, jars, quickLogs, settings,
+          addTxn, deleteTxn, addJar, updateJarBalance,
+          setQuickLogs, updateSettings, error, clearError } = useStore();
+
+  /* ── local UI state ── */
+  const [dark,    setDark   ] = useState(false);
+  const [tab,     setTab    ] = useState('home');
+  const [modal,   setModal  ] = useState(null);
+  const [aView,   setAView  ] = useState('bar');
+  const [tapped,  setTapped ] = useState(null);
+  const [confetti,setConfetti]= useState(null);
+  const [toast,   setToast  ] = useState(null);
+
+  const T   = useMemo(() => makeT(dark), [dark]);
+  const sym = settings?.currency ?? '₹';
+
+  /* ── computed ── */
+  const todayTxns  = useMemo(() => txns.filter(t => isToday(t.created_at||t.ts) && (t.type==='expense'||t.type==='eodSweep')), [txns]);
+  const todaySpend = useMemo(() => todayTxns.reduce((s,t) => s+(t.amount||t.amt||0), 0), [todayTxns]);
+  const todayIncome= useMemo(() => txns.filter(t => isToday(t.created_at||t.ts) && t.type==='income').reduce((s,t) => s+(t.amount||t.amt||0), 0), [txns]);
+  const dailyLimit = settings?.daily_limit ?? 500;
+  const { streak, zeroDay } = useMemo(()=>{
+    const ex = txns.filter(t=>t.type==='expense');
+    if(!ex.length) return {streak:0,zeroDay:false};
+    const first = new Date(Math.min(...ex.map(t=>new Date(t.created_at||t.ts).getTime()))); first.setHours(0,0,0,0);
+    const spentOn = d => ex.filter(t=>dayOf(t.created_at||t.ts)===d.toDateString()).reduce((a,t)=>a+(t.amount||0),0);
+    let n=0, zero=false;
+    for(let i=0;i<365;i++){
+      const d=new Date(); d.setDate(d.getDate()-i); d.setHours(0,0,0,0);
+      if(d<first) break;
+      const sp=spentOn(d);
+      if(i>0 && sp===0) zero=true;
+      if(sp<=dailyLimit*0.5) n++;
+      else if(i===0) continue;   // today still in progress — don't break the streak yet
+      else break;
+    }
+    return {streak:n,zeroDay:zero};
+  },[txns,dailyLimit]);
+  const safe       = Math.max(0, dailyLimit + todayIncome - todaySpend);
+  const totalSaved = useMemo(() => jars.reduce((s,j) => s+(j.current_balance||0), 0), [jars]);
+  const totalTarget= useMemo(() => jars.reduce((s,j) => s+(j.target_amount||0), 0), [jars]);
+  const vaultPct   = useMemo(() => totalTarget>0 ? (totalSaved/totalTarget)*100 : 0, [totalSaved,totalTarget]);
+
+  const catTotals = useMemo(() => {
+    const m={};txns.filter(t=>t.type==='expense').forEach(t=>{const c=t.category||t.cat;m[c]=(m[c]||0)+(t.amount||t.amt||0);});
+    return Object.entries(m).map(([name,value])=>({name,value})).sort((a,b)=>b.value-a.value);
+  },[txns]);
+  const barData = useMemo(()=>Array.from({length:7},(_,i)=>{
+    const dt=new Date();dt.setDate(dt.getDate()-(6-i));const ds=dt.toDateString();
+    return {name:i===6?'Today':dt.toLocaleDateString('en-IN',{weekday:'short'}),spend:txns.filter(t=>dayOf(t.created_at||t.ts)===ds&&t.type==='expense').reduce((s,t)=>s+(t.amount||t.amt||0),0),isToday:i===6};
+  }),[txns]);
+  const txnGroups = useMemo(()=>{
+    const g={};txns.slice(0,40).forEach(t=>{const l=dayLabel(t.created_at||t.ts);(g[l]=g[l]||[]).push(t);});
+    return Object.entries(g);
+  },[txns]);
+  const forecast = useMemo(()=>{
+    const now=new Date();const dom=now.getDate();const dim=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
+    const mSpend=txns.filter(t=>{const d=new Date(t.created_at||t.ts);return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()&&t.type==='expense';}).reduce((s,t)=>s+(t.amount||t.amt||0),0);
+    if(!dom||!mSpend)return null;const avg=mSpend/dom;const projected=Math.round(mSpend+avg*(dim-dom));
+    const monthlyBudget=settings?.monthly_budget??15000;
+    if(projected<=monthlyBudget)return {text:`On track to save ${sym}${monthlyBudget-projected} this month 🎯`,isGood:true};
+    return {text:`At this rate, you'll overspend by ${sym}${projected-monthlyBudget} this month ⚠️`,isGood:false};
+  },[txns,settings]);
+
+  /* ── merged badges (meta + store) ── */
+  const mergedBadges = useMemo(() => {
+    const sweeps = txns.filter(t=>t.type==='eodSweep').length;
+    const prog = {
+      b1: txns.some(t=>t.type==='expense')?1:0,
+      b2: Math.min(3,streak),
+      b3: jars.length>0?1:0,
+      b4: zeroDay?1:0,
+      b5: Math.min(5,sweeps),
+      b6: Math.min(7,streak),
+    };
+    return BADGES_META.map(m => ({...m, progress:prog[m.id]||0, earned:(prog[m.id]||0)>=m.goal}));
+  },[txns,jars,streak,zeroDay]);
+
+  /* ── actions ── */
+  const toast2 = msg => { setToast(msg); setTimeout(()=>setToast(null),2800); };
+  useEffect(()=>{ if(error){ toast2(error); clearError(); } },[error]);
+  const openSweep = () => { if(!jars.length){ toast2('Create a savings jar first'); return; } if(safe<=0){ toast2('Nothing left to sweep today'); return; } setModal('sweep'); };
+
+  const lpTimer = useRef(null); const lpFired = useRef(false);
+  const tileDown = item => { lpFired.current=false; lpTimer.current=setTimeout(()=>{ lpFired.current=true; setModal({type:'txn',initCat:item.category||item.cat,initAmt:String(item.amount||item.amt),initLbl:item.label}); },600); };
+  const tileUp   = item => { clearTimeout(lpTimer.current); if(!lpFired.current) { setTapped(item.id); setTimeout(()=>setTapped(null),400); addTxn({amount:item.amount||item.amt,category:item.category||item.cat,label:item.label,type:'expense'}); toast2(`✅ ${sym}${item.amount||item.amt} logged`); } };
+
+  const checkMilestones = (jarId, oldBal, newBal, target) => {
+    for(const ms of [25,50,75,100]){
+      if(Math.floor((oldBal/target)*100)<ms && Math.floor((newBal/target)*100)>=ms){
+        setConfetti({milestone:ms}); break;
+      }
+    }
+  };
+
+  const handleAddTxn = data => {
+    addTxn(data);
+    if(data.type==='income') toast2(`💵 ${sym}${data.amount} added to today's budget!`);
+    else toast2(`✅ ${sym}${data.amount} logged to ${data.category}`);
+  };
+  const handleDeposit = (jarId, amount) => {
+    const jar = jars.find(j=>j.id===jarId);
+    if(!jar)return;
+    checkMilestones(jarId, jar.current_balance, jar.current_balance+amount, jar.target_amount);
+    updateJarBalance(jarId, jar.current_balance+amount);
+    toast2(`💰 ${sym}${amount} added to jar!`);
+  };
+  const handleSweep = amounts => {
+    const sweeps=Object.entries(amounts).map(([id,v])=>({id,v:parseFloat(v)||0})).filter(s=>s.v>0);
+    const total2=sweeps.reduce((s,sw)=>s+sw.v,0);
+    sweeps.forEach(sw => {
+      const jar=jars.find(j=>j.id===sw.id);if(!jar)return;
+      checkMilestones(sw.id, jar.current_balance, jar.current_balance+sw.v, jar.target_amount);
+      updateJarBalance(sw.id, jar.current_balance+sw.v);
+      addTxn({amount:sw.v,category:'Savings',label:`EOD Sweep → ${jar.name}`,type:'eodSweep'});
+    });
+    setModal(null); toast2(`✨ ${sym}${Math.round(total2)} swept to vaults!`);
+  };
+  const handleSaveQL = updated => {
+    const next = updated.id
+      ? quickLogs.map(q => q.id===updated.id ? {...q,...updated} : q)
+      : [...quickLogs, {...updated, id:crypto.randomUUID()}];
+    setQuickLogs(next); toast2('Quick log saved!'); setModal(null);
+  };
+  const handleDeleteQL = id => { setQuickLogs(quickLogs.filter(q=>q.id!==id)); setModal(null); toast2('Shortcut deleted'); };
+  const handleCreateJar = jar => { addJar({...jar,id:crypto.randomUUID(),position:jars.length}); toast2('✨ New jar created!'); };
+  const handleSaveLimitBoost = (newLimit, boost) => {
+    updateSettings({daily_limit:newLimit});
+    if(boost>0) addTxn({amount:boost,category:'Income',label:'Income boost',type:'income'});
+    toast2('Daily limit updated!');
+  };
+  const handleSettingChange = (field, value) => { updateSettings({[field]:value}); toast2('Setting updated!'); };
+
+  /* ── RENDER TABS ── */
+  const pct = dailyLimit>0?Math.round((safe/dailyLimit)*100):0;
+  const emoji = spendEmoji(pct);
+  const msg   = spendMsg(pct);
+  const lpTimerRef = useRef(null);
+
+  return <>
+    <style>{CSS}</style>
+    <div style={{background:T.bg,minHeight:'100dvh',display:'flex',flexDirection:'column',alignItems:'center'}}>
+      <div style={{width:'100%',maxWidth:430,minHeight:'100dvh',position:'relative',background:T.bg}}>
+        <div style={{paddingBottom:90,overflowX:'hidden'}}>
+
+          {/* ── HOME ── */}
+          {tab==='home'&&<div style={{background:T.bg,minHeight:'100vh'}}>
+            <div style={{padding:'52px 20px 0',background:`linear-gradient(160deg,${T.violet}08,${T.mint}05)`}}>
+              {/* Time + dark mode */}
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
+                <div style={{display:'flex',alignItems:'center',gap:8}}>
+                  <span style={{fontSize:18,fontWeight:800,background:`linear-gradient(135deg,${T.violet},${T.mint})`,WebkitBackgroundClip:'text',WebkitTextFillColor:'transparent'}}>{new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true})}</span>
+                  <button onClick={()=>setModal('timeline')} style={{background:T.slate,border:`1px solid ${T.bdr}`,borderRadius:12,padding:'5px 11px',cursor:'pointer',fontSize:11,fontWeight:700,color:T.muted}}>📋 Timeline</button>
+                </div>
+                <button onClick={()=>setDark(d=>!d)} style={{width:36,height:36,borderRadius:12,background:T.slate,border:`1px solid ${T.bdr}`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:18,cursor:'pointer'}}>{dark?'☀️':'🌙'}</button>
+              </div>
+              {/* Greeting */}
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:14}}>
+                <div>
+                  <div style={{fontSize:12,color:T.muted,fontWeight:500}}>{new Date().toLocaleDateString('en-IN',{weekday:'long',month:'long',day:'numeric'})}</div>
+                  <div style={{fontSize:20,fontWeight:800,color:T.text}}>👋 Hey, {settings?.name?.split(' ')[0]||'there'}!</div>
+                </div>
+                <div style={{display:'flex',gap:7,marginTop:4}}>
+                  <div style={{background:T.amber+'1C',border:`1.5px solid ${T.amber}44`,borderRadius:20,padding:'5px 11px',fontSize:13,fontWeight:700,color:'#A36A00',display:'flex',alignItems:'center',gap:3}}>🔥{streak}</div>
+                  <button onClick={openSweep} style={{background:T.mint+'1C',border:`1.5px solid ${T.mint}44`,borderRadius:20,padding:'5px 11px',cursor:'pointer',fontSize:11,fontWeight:700,color:'#007A5E'}}>💸 Sweep</button>
+                </div>
+              </div>
+              {/* Gauge card */}
+              <div style={{background:T.card,borderRadius:28,padding:'18px 16px 20px',boxShadow:'0 4px 28px rgba(108,92,231,.10)',border:`1px solid ${T.bdr}`,marginBottom:16}}>
+                {/* Emotion strip — tied to DAILY safe-to-spend, not vault */}
+                <div style={{display:'flex',alignItems:'center',gap:10,background:T.slate,borderRadius:16,padding:'10px 14px',marginBottom:14}}>
+                  <span key={emoji} style={{fontSize:28,display:'inline-block',animation:'emojiBounce .45s cubic-bezier(.34,1.56,.64,1)'}}>{emoji}</span>
+                  <div style={{flex:1}}>
+                    <div style={{fontSize:13,fontWeight:700,color:T.text}}>{msg}</div>
+                    <div style={{fontSize:11,color:T.muted}}>Savings health: {Math.round(vaultPct)}% full</div>
+                  </div>
+                  <div style={{background:T.violetA,borderRadius:12,padding:'4px 10px',fontSize:13,fontWeight:800,color:T.violet}}>{pct}%</div>
+                </div>
+                <Gauge safe={safe} limit={dailyLimit} sym={sym} T={T}/>
+                {forecast&&<div style={{marginTop:12,padding:'8px 14px',background:forecast.isGood?T.mintA:T.amberA,borderRadius:14,border:`1px solid ${forecast.isGood?T.mint+'33':T.amber+'33'}`,fontSize:12,fontWeight:600,color:forecast.isGood?'#007A5E':'#A36A00'}}>📈 {forecast.text}</div>}
+                <div style={{display:'flex',gap:10,marginTop:14}}>
+                  <Pill label="Spent Today" value={f(todaySpend,sym)} color={T.coral} T={T}/>
+                  <Pill label="Daily Limit ✏️" value={f(dailyLimit,sym)} color={T.violet} T={T} onClick={()=>setModal('editLimit')}/>
+                  <Pill label="Remaining" value={`${pct}%`} color={T.mint} T={T}/>
+                </div>
+              </div>
+            </div>
+            {/* Quick Log */}
+            <div style={{padding:'0 20px',marginBottom:20}}>
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
+                <div><div style={{fontSize:15,fontWeight:800,color:T.text}}>⚡ Quick Log</div><div style={{fontSize:10,color:T.muted,marginTop:1}}>Tap · Hold for custom amount</div></div>
+                <button onClick={()=>setModal({type:'editQL',item:{id:null,label:'',amount:30,category:'Food',emoji:'⭐'}})} style={{background:T.violetA,border:`1px solid ${T.violet}33`,borderRadius:14,padding:'6px 12px',fontSize:11,fontWeight:700,color:T.violet,cursor:'pointer'}}>✏️ Edit All</button>
+              </div>
+              <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:10}}>
+                {quickLogs.map(item=>{const hit=tapped===item.id;return <div key={item.id} style={{position:'relative'}}>
+                  <button onPointerDown={()=>tileDown(item)} onPointerUp={()=>tileUp(item)} onPointerLeave={()=>clearTimeout(lpTimer.current)} style={{width:'100%',background:hit?CAT[item.category||item.cat]?.a:T.card,border:`1.5px solid ${hit?CAT[item.category||item.cat]?.c+'88':T.bdr}`,borderRadius:20,padding:'14px 6px',cursor:'pointer',display:'flex',flexDirection:'column',alignItems:'center',gap:5,transform:hit?'scale(.9)':'scale(1)',transition:'all .15s cubic-bezier(.4,0,.2,1)'}}>
+                    <span style={{fontSize:24}}>{item.emoji||item.e}</span>
+                    <span style={{fontSize:11,fontWeight:700,color:T.text,lineHeight:1.2}}>{item.label}</span>
+                    <span style={{fontSize:11,color:T.muted}}>{sym}{item.amount||item.amt}</span>
+                  </button>
+                  <button onClick={e=>{e.stopPropagation();setModal({type:'editQL',item});}} style={{position:'absolute',top:-5,right:-5,width:22,height:22,borderRadius:'50%',background:T.violet,border:'none',color:'#fff',fontSize:9,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',boxShadow:'0 2px 8px rgba(108,92,231,.5)',zIndex:2}}>✏️</button>
+                </div>;})}
+                <button onClick={()=>setModal({type:'editQL',item:{id:null,label:'',amount:30,category:'Food',emoji:'⭐'}})} style={{background:'none',border:`1.5px dashed ${T.bdr}`,borderRadius:20,padding:'14px 6px',cursor:'pointer',display:'flex',flexDirection:'column',alignItems:'center',gap:5,color:T.muted}}><span style={{fontSize:24}}>＋</span><span style={{fontSize:11,fontWeight:600}}>Add</span></button>
+              </div>
+            </div>
+            {/* Recent */}
+            <div style={{padding:'0 20px'}}>
+              <div style={{fontSize:15,fontWeight:800,color:T.text,marginBottom:4}}>🕐 Recent</div>
+              <div style={{fontSize:10,color:T.muted,marginBottom:12}}>Tap a row to reveal delete</div>
+              {txnGroups.length===0&&<div style={{padding:'28px 16px',textAlign:'center',background:T.card,borderRadius:20,border:`1px dashed ${T.bdr}`,color:T.muted,fontSize:13}}><div style={{fontSize:30,marginBottom:6}}>🧾</div>No spends yet — tap a Quick Log tile or ＋ to log your first one</div>}
+              {txnGroups.map(([grp,items])=><div key={grp} style={{marginBottom:18}}>
+                <div style={{fontSize:10,fontWeight:700,color:T.muted,letterSpacing:2,marginBottom:8}}>{grp.toUpperCase()}</div>
+                {items.map(t=><TxnRow key={t.id} t={t} onDelete={id=>{deleteTxn(id);toast2('Transaction deleted');}} sym={sym} T={T}/>)}
+              </div>)}
+            </div>
+          </div>}
+
+          {/* ── JARS ── */}
+          {tab==='jars'&&<div style={{padding:'52px 20px 20px',background:T.bg,minHeight:'100vh'}}>
+            <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:16}}>
+              <div><div style={{fontSize:22,fontWeight:800,color:T.text}}>🏦 Savings Jars</div><div style={{fontSize:13,color:T.muted,marginTop:2}}>{f(totalSaved,sym)} of {f(totalTarget,sym)} saved</div></div>
+              {safe>0&&<button onClick={openSweep} style={{background:`linear-gradient(135deg,${T.mint},#00C98E)`,border:'none',borderRadius:20,padding:'9px 16px',fontSize:13,fontWeight:700,color:'#003D2E',cursor:'pointer'}}>💸 {f(safe,sym)}</button>}
+            </div>
+            <div style={{background:T.card,borderRadius:22,padding:'16px 18px',marginBottom:18,border:`1px solid ${T.bdr}`}}>
+              <div style={{display:'flex',justifyContent:'space-between',marginBottom:10,alignItems:'center'}}><span style={{fontSize:13,fontWeight:600,color:T.muted}}>Overall progress</span><span style={{fontSize:14,fontWeight:800,color:T.violet}}>{Math.round(vaultPct)}%</span></div>
+              <div style={{height:10,background:T.slate,borderRadius:8,overflow:'hidden'}}><div style={{height:'100%',width:`${vaultPct}%`,background:`linear-gradient(90deg,${T.violet},#9B8FFB)`,borderRadius:8,transition:'width 1s'}}/></div>
+            </div>
+            {jars.length===0&&<div style={{padding:'28px 16px',textAlign:'center',background:T.card,borderRadius:20,border:`1px dashed ${T.bdr}`,color:T.muted,fontSize:13,marginBottom:14}}><div style={{fontSize:30,marginBottom:6}}>🏦</div>No jars yet — create your first savings goal below</div>}
+            {jars.map(j=>{const bal=j.current_balance||0;const tgt=j.target_amount||1;const pct2=Math.min(100,Math.round((bal/tgt)*100));const done=pct2>=100;const daysLeft=Math.max(0,Math.ceil((new Date(j.target_date)-new Date())/864e5));const dailyNeed=daysLeft>0?Math.ceil((tgt-bal)/daysLeft):0;
+              return <div key={j.id} style={{background:T.card,borderRadius:24,padding:20,marginBottom:14,border:`2px solid ${done?j.color+'66':T.bdr}`,boxShadow:done?`0 4px 20px ${j.color}22`:'none'}}>
+                {done&&<div style={{background:j.color+'14',border:`1px solid ${j.color}33`,borderRadius:14,padding:'7px 14px',marginBottom:12,fontSize:13,fontWeight:700,color:j.color}}>🎉 Goal Reached! Congratulations!</div>}
+                <div style={{display:'flex',alignItems:'center',gap:12,marginBottom:16}}>
+                  <div style={{width:54,height:54,borderRadius:18,background:j.color+'18',border:`2px solid ${j.color}3A`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:28}}>{j.icon}</div>
+                  <div style={{flex:1}}><div style={{fontSize:17,fontWeight:800,color:T.text}}>{j.name}</div><div style={{fontSize:12,color:T.muted}}>{done?'🏆 Target reached!':daysLeft>0?`🗓 ${daysLeft} days left`:'⚠️ Past target'}</div></div>
+                  <div style={{background:done?j.color:j.color+'18',border:`1px solid ${j.color}3A`,borderRadius:14,padding:'5px 12px',fontSize:16,fontWeight:900,color:done?'#fff':j.color}}>{pct2}%</div>
+                </div>
+                <div style={{height:14,background:T.slate,borderRadius:10,overflow:'hidden',marginBottom:10}}>
+                  <div style={{height:'100%',width:`${pct2}%`,background:`linear-gradient(90deg,${j.color}88,${j.color})`,borderRadius:10,position:'relative',overflow:'hidden',transition:'width 1.2s cubic-bezier(.4,0,.2,1)'}}>
+                    <div style={{position:'absolute',inset:0,background:'linear-gradient(90deg,transparent 35%,rgba(255,255,255,.42) 52%,transparent 68%)',backgroundSize:'200% 100%',animation:'shimmer 2.6s infinite linear'}}/>
+                  </div>
+                </div>
+                <div style={{display:'flex',justifyContent:'space-between',marginBottom:14}}>
+                  <div><div style={{fontSize:17,fontWeight:800,color:j.color}}>{f(bal,sym)}</div><div style={{fontSize:11,color:T.muted}}>saved</div></div>
+                  <div style={{textAlign:'right'}}><div style={{fontSize:17,fontWeight:800,color:T.text}}>{f(tgt,sym)}</div><div style={{fontSize:11,color:T.muted}}>goal</div></div>
+                </div>
+                <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+                  <div>{!done&&daysLeft>0&&dailyNeed>0&&<span style={{background:T.violetA,border:`1px solid ${T.bdr}`,borderRadius:12,padding:'4px 10px',fontSize:11,fontWeight:600,color:T.violet}}>{sym}{dailyNeed}/day</span>}</div>
+                  {!done&&<button onClick={()=>setModal({type:'deposit',jar:j})} style={{background:`linear-gradient(135deg,${j.color},${j.color}CC)`,border:'none',borderRadius:16,padding:'9px 20px',fontSize:13,fontWeight:700,color:'#fff',cursor:'pointer'}}>＋ Add</button>}
+                </div>
+              </div>;})}
+            <button onClick={()=>setModal('createJar')} style={{width:'100%',padding:'16px',background:'none',border:`2px dashed ${T.bdr}`,borderRadius:24,fontSize:14,fontWeight:600,color:T.muted,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',gap:8}}>✨ Create New Jar</button>
+          </div>}
+
+          {/* ── ANALYTICS ── */}
+          {tab==='analytics'&&<div style={{padding:'52px 20px 20px',background:T.bg,minHeight:'100vh'}}>
+            <div style={{fontSize:22,fontWeight:800,color:T.text,marginBottom:4}}>📊 Insights</div>
+            <div style={{fontSize:13,color:T.muted,marginBottom:20}}>7-day: {f(barData.reduce((s,d)=>s+d.spend,0),sym)}</div>
+            <div style={{display:'flex',background:T.slate,borderRadius:18,padding:4,marginBottom:20}}>
+              {[{id:'bar',l:'📊 Bar'},{id:'donut',l:'🍩 Donut'},{id:'funnel',l:'🔻 Funnel'}].map(v=><button key={v.id} onClick={()=>setAView(v.id)} style={{flex:1,padding:'9px 4px',border:'none',borderRadius:14,background:aView===v.id?T.card:'none',fontSize:12,fontWeight:700,color:aView===v.id?T.violet:T.muted,cursor:'pointer',transition:'all .25s',boxShadow:aView===v.id?'0 2px 8px rgba(108,92,231,.12)':'none'}}>{v.l}</button>)}
+            </div>
+            <div style={{background:T.card,borderRadius:24,padding:'20px 12px',marginBottom:20,border:`1px solid ${T.bdr}`}}>
+              {aView==='bar'&&<><div style={{fontSize:13,fontWeight:700,color:T.text,marginBottom:12,paddingLeft:8}}>Daily spending — last 7 days</div>
+                <ResponsiveContainer width="100%" height={170}><BarChart data={barData} barSize={28} margin={{top:4,right:8,bottom:0,left:0}}>
+                  <XAxis dataKey="name" tick={{fontSize:10,fill:T.muted}} axisLine={false} tickLine={false}/>
+                  <YAxis tick={{fontSize:9,fill:T.muted}} axisLine={false} tickLine={false} tickFormatter={v=>`${sym}${v}`} width={42}/>
+                  <Tooltip formatter={v=>[f(v,sym),'Spent']} contentStyle={{borderRadius:14,border:`1px solid ${T.bdr}`,fontSize:12,background:T.card,color:T.text}}/>
+                  <Bar dataKey="spend" radius={[8,8,0,0]}>{barData.map((e,i)=><Cell key={i} fill={e.isToday?T.violet:T.violet+'77'}/>)}</Bar>
+                </BarChart></ResponsiveContainer></>}
+              {aView==='donut'&&<><div style={{fontSize:13,fontWeight:700,color:T.text,marginBottom:12,paddingLeft:8}}>Spending by category</div>
+                <ResponsiveContainer width="100%" height={190}><PieChart><Pie data={catTotals} cx="50%" cy="50%" innerRadius={55} outerRadius={82} dataKey="value" paddingAngle={3}>{catTotals.map((_,i)=><Cell key={i} fill={C6[i%C6.length]}/>)}</Pie><Tooltip formatter={(v,n)=>[f(v,sym),n]} contentStyle={{borderRadius:14,border:`1px solid ${T.bdr}`,fontSize:12,background:T.card,color:T.text}}/></PieChart></ResponsiveContainer>
+                <div style={{display:'flex',flexWrap:'wrap',gap:8,padding:'0 8px'}}>{catTotals.map((c,i)=><div key={c.name} style={{display:'flex',alignItems:'center',gap:4}}><div style={{width:8,height:8,borderRadius:'50%',background:C6[i%C6.length]}}/><span style={{fontSize:11,color:T.muted}}>{c.name}</span></div>)}</div></>}
+              {aView==='funnel'&&<><div style={{fontSize:13,fontWeight:700,color:T.text,marginBottom:14,paddingLeft:8}}>Spending pyramid</div>
+                {catTotals.map((cat,i)=>{const tot=catTotals.reduce((s,c)=>s+c.value,0);const w=Math.max(15,(cat.value/catTotals[0].value)*100);const col=C6[i%C6.length];
+                  return <div key={cat.name} style={{display:'flex',alignItems:'center',gap:10,marginBottom:10}}>
+                    <div style={{width:56,fontSize:11,fontWeight:600,color:T.muted,textAlign:'right',flexShrink:0}}>{CAT[cat.name]?.e} {cat.name}</div>
+                    <div style={{flex:1,height:28,background:T.slate,borderRadius:8,overflow:'hidden'}}><div style={{height:'100%',width:`${w}%`,background:`linear-gradient(90deg,${col}66,${col})`,borderRadius:8,display:'flex',alignItems:'center',justifyContent:'flex-end',paddingRight:8,transition:'width .8s cubic-bezier(.4,0,.2,1)'}}><span style={{fontSize:10,fontWeight:700,color:'#fff'}}>{f(cat.value,sym)}</span></div></div>
+                    <div style={{width:32,fontSize:11,fontWeight:800,color:col,flexShrink:0,textAlign:'right'}}>{Math.round((cat.value/tot)*100)}%</div>
+                  </div>;})}
+              </>}
+            </div>
+            <div style={{fontSize:14,fontWeight:700,color:T.text,marginBottom:12}}>Top categories</div>
+            {catTotals.slice(0,5).map(cat=>{const cfg=CAT[cat.name]||CAT.Other;const tot=catTotals.reduce((s,c)=>s+c.value,0);return <div key={cat.name} style={{display:'flex',alignItems:'center',gap:12,padding:'12px 16px',marginBottom:8,background:T.card,borderRadius:20,border:`1px solid ${T.bdr}`}}>
+              <div style={{width:40,height:40,borderRadius:13,background:cfg.a,display:'flex',alignItems:'center',justifyContent:'center',fontSize:18}}>{cfg.e}</div>
+              <div style={{flex:1}}><div style={{fontSize:14,fontWeight:600,color:T.text}}>{cat.name}</div><div style={{height:4,background:T.slate,borderRadius:4,marginTop:5}}><div style={{height:'100%',width:`${Math.round((cat.value/catTotals[0].value)*100)}%`,background:cfg.c,borderRadius:4}}/></div></div>
+              <div style={{textAlign:'right'}}><div style={{fontSize:14,fontWeight:800,color:T.text}}>{f(cat.value,sym)}</div><div style={{fontSize:11,color:T.muted}}>{Math.round((cat.value/tot)*100)}%</div></div>
+            </div>;})}
+          </div>}
+
+          {/* ── PROFILE ── */}
+          {tab==='profile'&&<div style={{padding:'52px 20px 20px',background:T.bg,minHeight:'100vh'}}>
+            <div style={{background:`linear-gradient(135deg,${T.violet},#9B8FFB,#C599F7)`,borderRadius:28,padding:28,marginBottom:16,color:'#fff',textAlign:'center',position:'relative'}}>
+              <button onClick={()=>setModal('editProfile')} style={{position:'absolute',top:16,right:16,background:'rgba(255,255,255,.2)',border:'1px solid rgba(255,255,255,.3)',borderRadius:12,padding:'6px 12px',color:'#fff',fontSize:12,fontWeight:700,cursor:'pointer'}}>✏️ Edit</button>
+              {userAvatar
+                ? <img src={userAvatar} alt="avatar" style={{width:76,height:76,borderRadius:'50%',border:'3px solid rgba(255,255,255,.3)',margin:'0 auto 12px',display:'block'}}/>
+                : <div style={{width:76,height:76,borderRadius:'50%',background:'rgba(255,255,255,.18)',border:'3px solid rgba(255,255,255,.3)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:38,margin:'0 auto 12px'}}>🎓</div>}
+              <div style={{fontSize:22,fontWeight:900}}>{settings?.name||userEmail?.split('@')[0]||'Student'}</div>
+              <div style={{fontSize:13,opacity:.82,marginTop:3}}>{settings?.course} {settings?.branch?`· ${settings.branch}`:''}</div>
+              <div style={{display:'inline-block',background:'rgba(255,255,255,.18)',borderRadius:22,padding:'6px 18px',marginTop:14,fontSize:13,fontWeight:700}}>Level {Math.min(15,Math.floor(totalSaved/1000)+1)} Campus Saver ✨</div>
+              <div style={{marginTop:12}}>
+                <div style={{display:'flex',justifyContent:'space-between',fontSize:11,opacity:.75,marginBottom:6}}><span>{totalSaved%1000} XP</span><span>1,000 → Level {Math.min(15,Math.floor(totalSaved/1000)+2)}</span></div>
+                <div style={{height:7,background:'rgba(255,255,255,.18)',borderRadius:4}}><div style={{height:'100%',width:`${((totalSaved%1000)/1000)*100}%`,background:'rgba(255,255,255,.85)',borderRadius:4,transition:'width 1s'}}/></div>
+              </div>
+            </div>
+            <div style={{display:'flex',gap:10,marginBottom:18}}>
+              <StatCard emoji="🔥" label="Day Streak" value={streak} color={T.amber} T={T}/>
+              <StatCard emoji="💰" label="Total Saved" value={f(totalSaved,sym)} color={T.mint} T={T}/>
+              <StatCard emoji="🏆" label="Badges" value={`${mergedBadges.filter(b=>b.earned).length}/${mergedBadges.length}`} color={T.violet} T={T}/>
+            </div>
+            <div style={{fontSize:15,fontWeight:800,color:T.text,marginBottom:12}}>🏅 Achievements</div>
+            <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:10,marginBottom:20}}>
+              {mergedBadges.map(b=><button key={b.id} onClick={()=>setModal({type:'badge',badge:{badge_id:b.id,progress:b.progress,earned_at:b.earned?new Date().toISOString():null}})} style={{background:b.earned?T.card:T.slate,borderRadius:20,padding:'14px 8px',textAlign:'center',border:`1.5px solid ${b.earned?T.violet+'2A':T.bdr}`,opacity:b.earned?1:.58,boxShadow:b.earned?`0 3px 14px ${T.violet}12`:'none',cursor:'pointer',position:'relative'}}>
+                <div style={{fontSize:28,marginBottom:5,filter:b.earned?'none':'grayscale(.6)'}}>{b.e}</div>
+                <div style={{fontSize:10,fontWeight:700,color:b.earned?T.text:T.muted,lineHeight:1.3,marginBottom:b.earned?0:6}}>{b.name}</div>
+                {!b.earned&&<div style={{height:4,background:T.bdr,borderRadius:4,overflow:'hidden'}}><div style={{height:'100%',width:`${Math.round((b.progress/(b.goal||1))*100)}%`,background:T.violet,borderRadius:4}}/></div>}
+                {b.earned&&<div style={{position:'absolute',top:6,right:6,width:16,height:16,borderRadius:'50%',background:T.mint,display:'flex',alignItems:'center',justifyContent:'center',fontSize:9,color:'#003D2E',fontWeight:800}}>✓</div>}
+              </button>)}
+            </div>
+            <div style={{fontSize:15,fontWeight:800,color:T.text,marginBottom:12}}>⚙️ Preferences</div>
+            <SettingRow label="Daily Budget Limit" field="daily_limit" type="number" value={dailyLimit} prefix={sym} T={T} onChange={handleSettingChange}/>
+            <SettingRow label="Monthly Budget" field="monthly_budget" type="number" value={settings?.monthly_budget??15000} prefix={sym} T={T} onChange={handleSettingChange}/>
+            <SettingRow field="currency" type="currency" value={sym} T={T} onChange={handleSettingChange}/>
+            <SettingRow label="Notifications" field="notifications" type="toggle" value={settings?.notifications??true} T={T} onChange={handleSettingChange}/>
+            {/* Sign out */}
+            <button onClick={onSignOut} style={{width:'100%',marginTop:20,padding:'14px',background:'none',border:`1.5px solid ${T.coral}44`,borderRadius:18,fontSize:14,fontWeight:700,color:T.coral,cursor:'pointer'}}>Sign Out</button>
+            <div style={{fontSize:11,color:T.muted,textAlign:'center',marginTop:10}}>{userEmail}</div>
+          </div>}
+
+        </div>
+
+        {/* FAB */}
+        <button onClick={()=>setModal({type:'txn',initCat:'Food',initAmt:'',initLbl:''})} style={{position:'fixed',bottom:78,right:'max(16px, calc((100vw - 430px)/2 + 16px))',width:56,height:56,borderRadius:'50%',background:`linear-gradient(135deg,${T.violet},#9B8FFB)`,border:'none',color:'#fff',fontSize:26,cursor:'pointer',boxShadow:`0 6px 24px ${T.violet}88`,zIndex:90,display:'flex',alignItems:'center',justifyContent:'center'}}>＋</button>
+        <BottomNav tab={tab} setTab={setTab} T={T}/>
+
+        {/* ── MODALS ── */}
+        {modal?.type==='txn'&&<TxnModal onClose={()=>setModal(null)} onAdd={handleAddTxn} T={T} sym={sym} initCat={modal.initCat} initAmt={modal.initAmt} initLbl={modal.initLbl}/>}
+        {modal==='sweep'&&<SweepModal safe={safe} jars={jars} onSweep={handleSweep} onClose={()=>setModal(null)} T={T} sym={sym}/>}
+        {modal?.type==='deposit'&&<DepositModal jar={modal.jar} onDeposit={handleDeposit} onClose={()=>setModal(null)} T={T} sym={sym}/>}
+        {modal==='createJar'&&<CreateJarModal onClose={()=>setModal(null)} onCreate={handleCreateJar} T={T}/>}
+        {modal?.type==='editQL'&&<QLEditModal item={modal.item} onSave={handleSaveQL} onDelete={handleDeleteQL} onClose={()=>setModal(null)} T={T}/>}
+        {modal?.type==='badge'&&<BadgeModal badge={modal.badge} meta={BADGES_META.find(m=>m.id===modal.badge.badge_id)} onClose={()=>setModal(null)} T={T}/>}
+        {modal==='editProfile'&&<ProfileEditModal settings={settings} onSave={p=>{updateSettings(p);toast2('Profile saved!');}} onClose={()=>setModal(null)} T={T}/>}
+        {modal==='editLimit'&&<LimitModal current={dailyLimit} onSave={(lim,boost)=>{handleSaveLimitBoost(lim,boost);setModal(null);}} onClose={()=>setModal(null)} T={T} sym={sym}/>}
+        {modal==='timeline'&&<div style={{position:'fixed',inset:0,zIndex:200,background:'rgba(10,10,30,.55)',display:'flex',alignItems:'flex-end'}} onClick={e=>e.target===e.currentTarget&&setModal(null)}>
+          <div style={{background:T.card,width:'100%',maxWidth:430,borderRadius:'28px 28px 0 0',animation:'slideUp .35s cubic-bezier(.4,0,.2,1)',margin:'0 auto'}}>
+            <MHead title="Today's Timeline" onClose={()=>setModal(null)} T={T}/>
+            <div style={{padding:'0 20px 36px',maxHeight:'60vh',overflowY:'auto'}}>
+              {txns.filter(t=>isToday(t.created_at||t.ts)).sort((a,b)=>new Date(a.created_at||a.ts)-new Date(b.created_at||b.ts)).map((t,i,arr)=>{const cfg=CAT[t.category||t.cat]||CAT.Other;return <div key={t.id} style={{display:'flex',gap:12,position:'relative',marginBottom:i===arr.length-1?0:16}}>
+                {i<arr.length-1&&<div style={{position:'absolute',left:19,top:42,bottom:-16,width:2,background:T.bdr}}/>}
+                <div style={{width:40,height:40,borderRadius:13,background:cfg.a,flexShrink:0,display:'flex',alignItems:'center',justifyContent:'center',fontSize:18,zIndex:1}}>{cfg.e}</div>
+                <div style={{flex:1}}><div style={{display:'flex',justifyContent:'space-between'}}><span style={{fontSize:14,fontWeight:600,color:T.text}}>{t.label}</span><span style={{fontSize:14,fontWeight:800,color:t.type==='expense'?T.coral:T.mint}}>{t.type==='expense'?'-':'+'}{sym}{t.amount||t.amt}</span></div><div style={{fontSize:11,color:T.muted}}>{t.category||t.cat} · {hm(t.created_at||t.ts)}</div></div>
+              </div>;})}
+            </div>
+          </div>
+        </div>}
+
+        {!settings?.onboarded&&<Onboarding settings={settings} onDone={p=>updateSettings(p)} T={T}/>}
+        {confetti&&<Confetti milestone={confetti.milestone} onDone={()=>setConfetti(null)}/>}
+        {toast&&<Toast msg={toast} T={T} onDone={()=>setToast(null)}/>}
+      </div>
+    </div>
+  </>;
+}
