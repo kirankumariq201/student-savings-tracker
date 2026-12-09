@@ -1,4 +1,15 @@
--- Security and RLS hardening for existing Student Savings Tracker databases.
+-- Harden helper function resolution as well as badge seeding.
+CREATE OR REPLACE FUNCTION public.set_updated_at()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$;
+
 CREATE OR REPLACE FUNCTION public.seed_default_badges(p_user_id uuid)
 RETURNS void
 LANGUAGE plpgsql
@@ -12,7 +23,6 @@ BEGIN
     RAISE EXCEPTION 'Not authorized to seed badges for this user'
       USING ERRCODE = '42501';
   END IF;
-
   FOREACH badge_id IN ARRAY ARRAY['b1','b2','b3','b4','b5','b6'] LOOP
     INSERT INTO public.user_badges(user_id, badge_id, progress)
     VALUES (p_user_id, badge_id, 0)
