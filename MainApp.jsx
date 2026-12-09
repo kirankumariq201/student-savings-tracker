@@ -5,7 +5,7 @@
  */
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, Cell, PieChart, Pie, ResponsiveContainer } from 'recharts';
-import { useStore } from '../store/useStore.js';
+import { useStore } from './useStore.js';
 
 /* ── THEME ─────────────────────────────────────────────────── */
 const makeT = dark => ({
