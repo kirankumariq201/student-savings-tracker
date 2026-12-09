@@ -1,6 +1,6 @@
 /** Re-loads data from Supabase when the browser comes back online. */
 import { useEffect } from 'react';
-import { useStore } from '../store/useStore.js';
+import { useStore } from './useStore.js';
 
 export function useSync() {
   const hydrate = useStore(s => s.hydrate);
