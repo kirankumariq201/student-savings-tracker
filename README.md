@@ -100,6 +100,24 @@ Then add your Vercel URL in **Supabase → Authentication → URL Configuration*
 
 ```
 student-savings-tracker/
+├── App.jsx
+├── MainApp.jsx
+├── LoginScreen.jsx
+├── main.jsx
+├── useAuth.js
+├── useSync.js
+├── useStore.js
+├── db.js
+├── supabase.js
+├── schema.sql
+├── favicon.svg
+├── index.html
+├── package.json
+├── vite.config.js
+├── env.example
+└── .gitignore
+```
+student-savings-tracker/
 ├── public/
 │   └── favicon.svg
 ├── src/
