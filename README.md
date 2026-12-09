@@ -37,7 +37,7 @@ npm install
 ### 2 — Create a Supabase project
 
 1. Go to [supabase.com](https://supabase.com) → New project
-2. Once provisioned, open **SQL Editor** and paste the contents of [`supabase/schema.sql`](./supabase/schema.sql) → **Run**
+2. Once provisioned, open **SQL Editor** and paste the contents of [`schema.sql`](./schema.sql) → **Run**
 3. Go to **Settings → API** and copy:
    - **Project URL**
    - **anon / public key**
@@ -66,7 +66,7 @@ Supabase → **Authentication → URL Configuration**:
 ### 4 — Environment variables
 
 ```bash
-cp .env.example .env.local
+cp env.example .env.local
 ```
 
 Edit `.env.local`:
