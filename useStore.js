@@ -5,7 +5,7 @@
  * (MainApp shows it as a toast). There is NO offline write queue.
  */
 import { create } from 'zustand';
-import * as db from '../lib/db.js';
+import * as db from './db.js';
 
 const num = v => (v === null || v === undefined ? v : Number(v));
 const normTxn = t => ({ ...t, amount: num(t.amount) });
