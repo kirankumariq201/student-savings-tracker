@@ -237,9 +237,10 @@ function TxnModal({onClose,onAdd,T,sym,initCat,initAmt,initLbl}){
   const handleLbl=e=>{setLbl(e.target.value);const kw=Object.keys(KW).find(k=>e.target.value.toLowerCase().includes(k));if(kw)setCat(KW[kw]);};
   const submit=()=>{
     const finalAmt=splitN>1?splitVal:val;if(!finalAmt||finalAmt<=0)return;
-    if(cat==='Income')onAdd({amount:finalAmt,category:'Income',label:lbl||'Income',type:'income'});
-    else onAdd({amount:finalAmt,category:cat,label:lbl||cat+(splitN>1?` (1/${splitN})`:''),type:'expense'});
-    onClose();
+    const saved = cat==='Income'
+      ? onAdd({amount:finalAmt,category:'Income',label:lbl||'Income',type:'income'})
+      : onAdd({amount:finalAmt,category:cat,label:lbl||cat+(splitN>1?` (1/${splitN})`:''),type:'expense'});
+    if(saved!==false)onClose();
   };
   return <BSOverlay onClose={onClose}><div style={{background:T.card,width:'100%',maxWidth:430,borderRadius:'28px 28px 0 0',padding:'0 0 32px',animation:'slideUp .35s cubic-bezier(.4,0,.2,1)'}}>
     <div style={{display:'flex',justifyContent:'space-between',padding:'20px 20px 14px',alignItems:'center'}}>
@@ -511,7 +512,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
 
   const lpTimer = useRef(null); const lpFired = useRef(false);
   const tileDown = item => { lpFired.current=false; lpTimer.current=setTimeout(()=>{ lpFired.current=true; setModal({type:'txn',initCat:item.category||item.cat,initAmt:String(item.amount||item.amt),initLbl:item.label}); },600); };
-  const tileUp   = item => { clearTimeout(lpTimer.current); if(!lpFired.current) { setTapped(item.id); setTimeout(()=>setTapped(null),400); addTxn({amount:item.amount||item.amt,category:item.category||item.cat,label:item.label,type:'expense'}); toast2(`✅ ${sym}${item.amount||item.amt} logged`); } };
+  const tileUp   = item => { clearTimeout(lpTimer.current); if(!lpFired.current) { const ok=handleAddTxn({amount:item.amount||item.amt,category:item.category||item.cat,label:item.label,type:'expense'}); if(ok){setTapped(item.id);setTimeout(()=>setTapped(null),400);} } };
 
   const checkMilestones = (jarId, oldBal, newBal, target) => {
     for(const ms of [25,50,75,100]){
@@ -522,9 +523,14 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
   };
 
   const handleAddTxn = data => {
+    if(data.type==='expense' && data.amount>safe){
+      setModal({type:'limitReached',attemptedAmount:data.amount});
+      return false;
+    }
     addTxn(data);
     if(data.type==='income') toast2(`💵 ${sym}${data.amount} added to today's budget!`);
     else toast2(`✅ ${sym}${data.amount} logged to ${data.category}`);
+    return true;
   };
   const handleDeposit = (jarId, amount) => {
     const jar = jars.find(j=>j.id===jarId);
@@ -775,7 +781,8 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
         <BottomNav tab={tab} setTab={setTab} T={T}/>
 
         {/* ── MODALS ── */}
-        {modal?.type==='txn'&&<TxnModal onClose={()=>setModal(null)} onAdd={handleAddTxn} T={T} sym={sym} initCat={modal.initCat} initAmt={modal.initAmt} initLbl={modal.initLbl}/>}
+        {modal?.type==='limitReached'&&<COverlay onClose={()=>setModal(null)}><div style={{background:T.card,width:'100%',maxWidth:380,borderRadius:28,padding:24,animation:'popIn .3s ease'}} onClick={e=>e.stopPropagation()}><div style={{fontSize:38,textAlign:'center',marginBottom:8}}>🪙</div><div style={{fontSize:19,fontWeight:900,color:T.text,textAlign:'center',marginBottom:8}}>Daily limit reached</div><div style={{fontSize:13,color:T.muted,textAlign:'center',lineHeight:1.6,marginBottom:16}}>You have used all your available money for today. Add money to your daily budget before recording another expense.</div><div style={{background:T.inBg,borderRadius:14,padding:12,marginBottom:16,textAlign:'center'}}><div style={{fontSize:10,color:T.muted,fontWeight:700}}>AVAILABLE TODAY</div><div style={{fontSize:22,fontWeight:900,color:T.coral}}>{sym}{Math.round(safe*100)/100}</div></div><button onClick={()=>setModal({type:'txn',initCat:'Income',initLbl:'Money added'})} style={{width:'100%',padding:14,background:`linear-gradient(135deg,${T.violet},#9B8FFB)`,border:'none',borderRadius:16,fontSize:14,fontWeight:800,color:'#fff',cursor:'pointer',marginBottom:8}}>＋ Add money first</button><button onClick={()=>setModal(null)} style={{width:'100%',padding:11,background:'none',border:`1px solid ${T.bdr}`,borderRadius:14,fontSize:13,color:T.muted,cursor:'pointer'}}>Cancel</button></div></COverlay>}
+        {modal?.type==='txn'&&<TxnModal onClose={()=>setModal(null)} onAdd={handleAddTxn} T={T} sym={sym} initCat={modal.initCat} initAmt={modal.initAmt} initLbl={modal.initLbl}/>} 
         {modal==='sweep'&&<SweepModal safe={safe} jars={jars} onSweep={handleSweep} onClose={()=>setModal(null)} T={T} sym={sym}/>}
         {modal?.type==='deposit'&&<DepositModal jar={modal.jar} onDeposit={handleDeposit} onClose={()=>setModal(null)} T={T} sym={sym}/>}
         {modal==='createJar'&&<CreateJarModal onClose={()=>setModal(null)} onCreate={handleCreateJar} T={T}/>}
