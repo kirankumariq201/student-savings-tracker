@@ -785,13 +785,21 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
           </div>}
 
           {/* ── ANALYTICS ── */}
-          {tab==='analytics'&&<div className="app-page" style={{padding:'52px 20px 20px',background:T.bg,minHeight:'100vh'}}>
-            <div style={{fontSize:22,fontWeight:800,color:T.text,marginBottom:4}}>📊 Insights</div>
-            <div style={{fontSize:13,color:T.muted,marginBottom:16}}>{aRange}-day spending: {f(analyticsTotal,sym)} · updates as transactions are added</div><div style={{display:'flex',gap:7,marginBottom:18}}>{[7,30,90].map(days=><button key={days} onClick={()=>setARange(days)} style={{flex:1,padding:'9px 8px',borderRadius:12,border:`1px solid ${aRange===days?T.violet:T.bdr}`,background:aRange===days?T.violetA:T.card,color:aRange===days?T.violet:T.muted,fontSize:12,fontWeight:800,cursor:'pointer'}}>{days} days</button>)}</div>
+          {tab==='analytics'&&<div className="app-page analytics-page" style={{padding:'42px 24px 32px',background:T.bg,minHeight:'100vh',maxWidth:1180,margin:'0 auto'}}>
+            <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-end',gap:16,flexWrap:'wrap',marginBottom:22}}>
+              <div><div style={{fontSize:10,fontWeight:850,letterSpacing:2.4,color:T.violet,marginBottom:8}}>YOUR MONEY, IN FOCUS</div><div style={{fontSize:30,fontWeight:900,color:T.text,letterSpacing:'-1.2px',lineHeight:1.1}}>Spending insights</div><div style={{fontSize:13,color:T.muted,marginTop:8}}>Understand your habits. Make every rupee count.</div></div>
+              <div style={{padding:'12px 16px',borderRadius:16,background:T.card,border:`1px solid ${T.bdr}`,minWidth:150}}><div style={{fontSize:10,fontWeight:800,letterSpacing:1.2,color:T.muted}}>SELECTED PERIOD</div><div style={{fontSize:20,fontWeight:900,color:T.text,marginTop:4}}>{aRange} days</div></div>
+            </div>
+            <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(190px,1fr))',gap:12,marginBottom:20}}>
+              <div style={{padding:'18px 20px',borderRadius:22,background:`linear-gradient(135deg,${T.violet}18,${T.card})`,border:`1px solid ${T.violet}35`,position:'relative',overflow:'hidden'}}><div style={{fontSize:10,fontWeight:850,letterSpacing:1.4,color:T.muted}}>TOTAL SPENDING</div><div style={{fontSize:27,fontWeight:900,letterSpacing:'-.8px',color:T.text,marginTop:8}}>{f(analyticsTotal,sym)}</div><div style={{fontSize:11,color:T.muted,marginTop:5}}>Across the selected period</div></div>
+              <div style={{padding:'18px 20px',borderRadius:22,background:T.card,border:`1px solid ${T.bdr}`}}><div style={{fontSize:10,fontWeight:850,letterSpacing:1.4,color:T.muted}}>CATEGORIES USED</div><div style={{fontSize:27,fontWeight:900,color:T.text,marginTop:8}}>{catTotals.length}</div><div style={{fontSize:11,color:T.muted,marginTop:5}}>Where your money went</div></div>
+              <div style={{padding:'18px 20px',borderRadius:22,background:T.card,border:`1px solid ${T.bdr}`}}><div style={{fontSize:10,fontWeight:850,letterSpacing:1.4,color:T.muted}}>DAILY AVERAGE</div><div style={{fontSize:27,fontWeight:900,color:T.text,marginTop:8}}>{f(analyticsTotal/Math.max(1,aRange),sym)}</div><div style={{fontSize:11,color:T.muted,marginTop:5}}>Average per calendar day</div></div>
+            </div>
+            <div style={{fontSize:12,color:T.muted,marginBottom:10}}>Choose a time window · figures update with your transactions</div><div style={{display:'flex',gap:7,marginBottom:18}}>{[7,30,90].map(days=><button key={days} onClick={()=>setARange(days)} style={{flex:1,padding:'9px 8px',borderRadius:12,border:`1px solid ${aRange===days?T.violet:T.bdr}`,background:aRange===days?T.violetA:T.card,color:aRange===days?T.violet:T.muted,fontSize:12,fontWeight:800,cursor:'pointer'}}>{days} days</button>)}</div>
             <div style={{display:'flex',background:T.slate,borderRadius:18,padding:4,marginBottom:20}}>
               {[{id:'bar',l:'📊 Bar'},{id:'donut',l:'🍩 Donut'},{id:'funnel',l:'🔻 Funnel'}].map(v=><button key={v.id} onClick={()=>setAView(v.id)} style={{flex:1,padding:'9px 4px',border:'none',borderRadius:14,background:aView===v.id?T.card:'none',fontSize:12,fontWeight:700,color:aView===v.id?T.violet:T.muted,cursor:'pointer',transition:'all .25s',boxShadow:aView===v.id?'0 2px 8px rgba(108,92,231,.12)':'none'}}>{v.l}</button>)}
             </div>
-            <div style={{background:T.card,borderRadius:24,padding:'20px 12px',marginBottom:20,border:`1px solid ${T.bdr}`}}>
+            <div style={{background:T.card,borderRadius:26,padding:'22px 18px',marginBottom:22,border:`1px solid ${T.bdr}`,boxShadow:'0 14px 38px rgba(12,18,32,.045)'}}>
               {aView==='bar'&&<><div style={{fontSize:13,fontWeight:700,color:T.text,marginBottom:12,paddingLeft:8}}>Daily spending — last 7 days</div>
                 {analyticsTotal===0?<div className="chart-empty" style={{'--chart-muted':T.muted}}>No expense records in this period yet. Add an expense and the chart will update automatically.</div>:<ResponsiveContainer width="100%" height={220}><BarChart data={barData} barSize={aRange===7?28:12} margin={{top:4,right:12,bottom:0,left:0}}>
                   <XAxis dataKey="name" tick={{fontSize:10,fill:T.muted}} axisLine={false} tickLine={false}/>
@@ -811,7 +819,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
                   </div>;})}
               </>}
             </div>
-            <div style={{fontSize:14,fontWeight:700,color:T.text,marginBottom:12}}>Top categories</div>
+            <div style={{display:'flex',justifyContent:'space-between',alignItems:'baseline',gap:12,marginBottom:14}}><div><div style={{fontSize:10,fontWeight:850,letterSpacing:1.8,color:T.violet,marginBottom:5}}>SPENDING BREAKDOWN</div><div style={{fontSize:18,fontWeight:850,color:T.text,letterSpacing:'-.4px'}}>Top categories</div></div><div style={{fontSize:11,color:T.muted}}>{catTotals.length} categories</div></div>
             {catTotals.slice(0,5).map(cat=>{const cfg=CAT[cat.name]||CAT.Other;const tot=catTotals.reduce((s,c)=>s+c.value,0);return <div key={cat.name} style={{display:'flex',alignItems:'center',gap:12,padding:'12px 16px',marginBottom:8,background:T.card,borderRadius:20,border:`1px solid ${T.bdr}`}}>
               <div style={{width:40,height:40,borderRadius:13,background:cfg.a,display:'flex',alignItems:'center',justifyContent:'center',fontSize:18}}>{cfg.e}</div>
               <div style={{flex:1}}><div style={{fontSize:14,fontWeight:600,color:T.text}}>{cat.name}</div><div style={{height:4,background:T.slate,borderRadius:4,marginTop:5}}><div style={{height:'100%',width:`${Math.round((cat.value/catTotals[0].value)*100)}%`,background:cfg.c,borderRadius:4}}/></div></div>
