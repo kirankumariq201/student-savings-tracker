@@ -48,12 +48,24 @@ const KW = {
   recharge:'Bills',wifi:'Bills',bill:'Bills',rent:'Bills',hostel:'Bills',mobile:'Bills',
 };
 const BADGES_META = [
-  {id:'b1',name:'First Log',      e:'📝',goal:1, criteria:'Log your first expense'},
-  {id:'b2',name:'Weekend Warrior',e:'🏆',goal:3, criteria:'Stay under 50% limit 3 days in a row'},
-  {id:'b3',name:'Jar Starter',    e:'🫙',goal:1, criteria:'Create your first savings jar'},
-  {id:'b4',name:'Zero-Spend Hero',e:'⚡',goal:1, criteria:'Log zero spend for a full day'},
-  {id:'b5',name:'Sweep Champ',    e:'💸',goal:5, criteria:'Complete 5 EOD sweeps'},
-  {id:'b6',name:'Streak Master',  e:'🔥',goal:7, criteria:'Maintain a 7-day saving streak'},
+  {id:'b1',name:'First Log',e:'📝',goal:1,criteria:'Log your first expense'},
+  {id:'b2',name:'Weekend Warrior',e:'🏆',goal:3,criteria:'Stay under 50% of your daily limit for 3 days'},
+  {id:'b3',name:'Jar Starter',e:'🫙',goal:1,criteria:'Create your first savings jar'},
+  {id:'b4',name:'Zero-Spend Hero',e:'⚡',goal:1,criteria:'Have a full day with no expenses'},
+  {id:'b5',name:'Sweep Champ',e:'💸',goal:5,criteria:'Complete 5 EOD sweeps'},
+  {id:'b6',name:'Streak Master',e:'🔥',goal:7,criteria:'Maintain a 7-day saving streak'},
+  {id:'b7',name:'Getting Started',e:'🌱',goal:10,criteria:'Record 10 expenses'},
+  {id:'b8',name:'Money Tracker',e:'📒',goal:50,criteria:'Record 50 expenses'},
+  {id:'b9',name:'First ₹500',e:'🪙',goal:500,criteria:'Save ₹500 across your jars'},
+  {id:'b10',name:'Big Saver',e:'💎',goal:5000,criteria:'Save ₹5,000 across your jars'},
+  {id:'b11',name:'Category Explorer',e:'🧭',goal:4,criteria:'Spend in 4 different categories'},
+  {id:'b12',name:'Jar Collector',e:'🏦',goal:3,criteria:'Create 3 savings jars'},
+  {id:'b13',name:'Goal Getter',e:'🎯',goal:1,criteria:'Reach a savings jar target'},
+  {id:'b14',name:'Sweep Pro',e:'🌊',goal:10,criteria:'Complete 10 EOD sweeps'},
+  {id:'b15',name:'Month of Focus',e:'🗓️',goal:30,criteria:'Maintain a 30-day saving streak'},
+  {id:'b16',name:'Century Club',e:'💯',goal:100,criteria:'Record 100 expenses'},
+  {id:'b17',name:'First Deposit',e:'🏧',goal:1,criteria:'Make your first deposit into a jar'},
+  {id:'b18',name:'Budget Planner',e:'📊',goal:1,criteria:'Set a monthly budget and log an expense'},
 ];
 
 /* ── HELPERS ────────────────────────────────────────────────── */
@@ -398,17 +410,29 @@ function ProfileEditModal({settings,onSave,onClose,T}){
 export default function MainApp({ onSignOut, userEmail, userAvatar }) {
   /* ── store ── */
   const { txns, jars, quickLogs, settings,
-          addTxn, deleteTxn, addJar, updateJarBalance,
+          addTxn, deleteTxn, addJar, deleteJar, updateJarBalance,
           setQuickLogs, updateSettings, error, clearError } = useStore();
 
   /* ── local UI state ── */
-  const [dark,    setDark   ] = useState(false);
+  const [themePreference, setThemePreference] = useState(() => localStorage.getItem('sst-theme') || 'system');
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false);
+  const dark = themePreference === 'dark' || (themePreference === 'system' && systemDark);
   const [tab,     setTab    ] = useState('home');
   const [modal,   setModal  ] = useState(null);
   const [aView,   setAView  ] = useState('bar');
   const [tapped,  setTapped ] = useState(null);
   const [confetti,setConfetti]= useState(null);
   const [toast,   setToast  ] = useState(null);
+
+  useEffect(() => {
+    const media = window.matchMedia?.('(prefers-color-scheme: dark)');
+    if (!media) return;
+    const update = e => setSystemDark(e.matches);
+    setSystemDark(media.matches);
+    media.addEventListener?.('change', update);
+    return () => media.removeEventListener?.('change', update);
+  }, []);
+  useEffect(() => { localStorage.setItem('sst-theme', themePreference); }, [themePreference]);
 
   const T   = useMemo(() => makeT(dark), [dark]);
   const sym = settings?.currency ?? '₹';
@@ -463,17 +487,22 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
 
   /* ── merged badges (meta + store) ── */
   const mergedBadges = useMemo(() => {
-    const sweeps = txns.filter(t=>t.type==='eodSweep').length;
+    const expenses = txns.filter(t=>t.type==='expense');
+    const sweeps = txns.filter(t=>t.type==='eodSweep');
+    const categories = new Set(expenses.map(t=>t.category||t.cat));
+    const hasDeposit = txns.some(t=>t.type==='vaultDeposit');
+    const monthlySpend = expenses.filter(t=>{const d=new Date(t.created_at||t.ts),n=new Date();return d.getMonth()===n.getMonth()&&d.getFullYear()===n.getFullYear();}).reduce((sum,t)=>sum+(t.amount||t.amt||0),0);
     const prog = {
-      b1: txns.some(t=>t.type==='expense')?1:0,
-      b2: Math.min(3,streak),
-      b3: jars.length>0?1:0,
-      b4: zeroDay?1:0,
-      b5: Math.min(5,sweeps),
-      b6: Math.min(7,streak),
+      b1:expenses.length?1:0,b2:Math.min(3,streak),b3:jars.length?1:0,b4:zeroDay?1:0,
+      b5:Math.min(5,sweeps.length),b6:Math.min(7,streak),b7:Math.min(10,expenses.length),
+      b8:Math.min(50,expenses.length),b9:Math.min(500,totalSaved),b10:Math.min(5000,totalSaved),
+      b11:Math.min(4,categories.size),b12:Math.min(3,jars.length),
+      b13:jars.some(j=>(j.current_balance||0)>=(j.target_amount||Infinity))?1:0,
+      b14:Math.min(10,sweeps.length),b15:Math.min(30,streak),b16:Math.min(100,expenses.length),
+      b17:hasDeposit?1:0,b18:settings?.monthly_budget>0&&expenses.length>0&&monthlySpend<=settings.monthly_budget?1:0,
     };
-    return BADGES_META.map(m => ({...m, progress:prog[m.id]||0, earned:(prog[m.id]||0)>=m.goal}));
-  },[txns,jars,streak,zeroDay]);
+    return BADGES_META.map(m=>({...m,progress:Math.min(m.goal,prog[m.id]||0),earned:(prog[m.id]||0)>=m.goal}));
+  },[txns,jars,streak,zeroDay,totalSaved,settings]);
 
   /* ── actions ── */
   const toast2 = msg => { setToast(msg); setTimeout(()=>setToast(null),2800); };
@@ -506,14 +535,26 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
   };
   const handleSweep = amounts => {
     const sweeps=Object.entries(amounts).map(([id,v])=>({id,v:parseFloat(v)||0})).filter(s=>s.v>0);
-    const total2=sweeps.reduce((s,sw)=>s+sw.v,0);
-    sweeps.forEach(sw => {
+    const total2=sweeps.reduce((sum,sw)=>sum+sw.v,0);
+    sweeps.forEach(sw=>{
       const jar=jars.find(j=>j.id===sw.id);if(!jar)return;
-      checkMilestones(sw.id, jar.current_balance, jar.current_balance+sw.v, jar.target_amount);
-      updateJarBalance(sw.id, jar.current_balance+sw.v);
-      addTxn({amount:sw.v,category:'Savings',label:`EOD Sweep → ${jar.name}`,type:'eodSweep'});
+      checkMilestones(sw.id,jar.current_balance,jar.current_balance+sw.v,jar.target_amount);
+      updateJarBalance(sw.id,jar.current_balance+sw.v);
+      addTxn({amount:sw.v,category:'Savings',label:`EOD Sweep → ${jar.name}`,type:'eodSweep',jar_id:sw.id});
     });
-    setModal(null); toast2(`✨ ${sym}${Math.round(total2)} swept to vaults!`);
+    setModal(null);toast2(`✨ ${sym}${Math.round(total2)} swept to vaults! You can undo it today.`);
+  };
+  const handleReverseSweep = sweep => {
+    if(!sweep.jar_id||!isToday(sweep.created_at||sweep.ts)){toast2('Only today’s sweeps can be reversed.');return;}
+    const jar=jars.find(j=>j.id===sweep.jar_id);
+    if(!jar){toast2('The original jar no longer exists.');return;}
+    updateJarBalance(jar.id,Math.max(0,(jar.current_balance||0)-(sweep.amount||0)));
+    deleteTxn(sweep.id);
+    toast2(`${sym}${sweep.amount} sweep reversed and returned to today’s budget.`);
+  };
+  const handleDeleteJar = jar => {
+    if(!window.confirm(`Delete “${jar.name}”? Its saved balance (${sym}${jar.current_balance||0}) will be removed from this tracker. This cannot be undone.`))return;
+    deleteJar(jar.id);toast2(`“${jar.name}” deleted.`);
   };
   const handleSaveQL = updated => {
     const next = updated.id
@@ -551,7 +592,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
                   <span style={{fontSize:18,fontWeight:800,background:`linear-gradient(135deg,${T.violet},${T.mint})`,WebkitBackgroundClip:'text',WebkitTextFillColor:'transparent'}}>{new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true})}</span>
                   <button onClick={()=>setModal('timeline')} style={{background:T.slate,border:`1px solid ${T.bdr}`,borderRadius:12,padding:'5px 11px',cursor:'pointer',fontSize:11,fontWeight:700,color:T.muted}}>📋 Timeline</button>
                 </div>
-                <button onClick={()=>setDark(d=>!d)} style={{width:36,height:36,borderRadius:12,background:T.slate,border:`1px solid ${T.bdr}`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:18,cursor:'pointer'}}>{dark?'☀️':'🌙'}</button>
+                <button onClick={()=>setThemePreference(dark?'light':'dark')} style={{width:36,height:36,borderRadius:12,background:T.slate,border:`1px solid ${T.bdr}`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:18,cursor:'pointer'}}>{dark?'☀️':'🌙'}</button>
               </div>
               {/* Greeting */}
               <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:14}}>
@@ -620,6 +661,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
               <div><div style={{fontSize:22,fontWeight:800,color:T.text}}>🏦 Savings Jars</div><div style={{fontSize:13,color:T.muted,marginTop:2}}>{f(totalSaved,sym)} of {f(totalTarget,sym)} saved</div></div>
               {safe>0&&<button onClick={openSweep} style={{background:`linear-gradient(135deg,${T.mint},#00C98E)`,border:'none',borderRadius:20,padding:'9px 16px',fontSize:13,fontWeight:700,color:'#003D2E',cursor:'pointer'}}>💸 {f(safe,sym)}</button>}
             </div>
+            {txns.filter(t=>t.type==='eodSweep'&&isToday(t.created_at||t.ts)&&t.jar_id).length>0&&<div style={{background:T.card,borderRadius:20,padding:14,marginBottom:14,border:`1px solid ${T.mint}44`}}><div style={{fontSize:13,fontWeight:800,color:T.text,marginBottom:8}}>↩️ Today’s sweeps · reversible until midnight</div>{txns.filter(t=>t.type==='eodSweep'&&isToday(t.created_at||t.ts)&&t.jar_id).map(t=><div key={t.id} style={{display:'flex',alignItems:'center',gap:8,padding:'7px 0',borderTop:`1px solid ${T.bdr}`}}><div style={{flex:1,fontSize:12,color:T.muted}}>{t.label} · {sym}{t.amount}</div><button onClick={()=>handleReverseSweep(t)} style={{background:T.coralA,border:`1px solid ${T.coral}44`,borderRadius:12,padding:'6px 10px',fontSize:11,fontWeight:700,color:T.coral,cursor:'pointer'}}>Undo sweep</button></div>)}</div>}
             <div style={{background:T.card,borderRadius:22,padding:'16px 18px',marginBottom:18,border:`1px solid ${T.bdr}`}}>
               <div style={{display:'flex',justifyContent:'space-between',marginBottom:10,alignItems:'center'}}><span style={{fontSize:13,fontWeight:600,color:T.muted}}>Overall progress</span><span style={{fontSize:14,fontWeight:800,color:T.violet}}>{Math.round(vaultPct)}%</span></div>
               <div style={{height:10,background:T.slate,borderRadius:8,overflow:'hidden'}}><div style={{height:'100%',width:`${vaultPct}%`,background:`linear-gradient(90deg,${T.violet},#9B8FFB)`,borderRadius:8,transition:'width 1s'}}/></div>
@@ -644,7 +686,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
                 </div>
                 <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
                   <div>{!done&&daysLeft>0&&dailyNeed>0&&<span style={{background:T.violetA,border:`1px solid ${T.bdr}`,borderRadius:12,padding:'4px 10px',fontSize:11,fontWeight:600,color:T.violet}}>{sym}{dailyNeed}/day</span>}</div>
-                  {!done&&<button onClick={()=>setModal({type:'deposit',jar:j})} style={{background:`linear-gradient(135deg,${j.color},${j.color}CC)`,border:'none',borderRadius:16,padding:'9px 20px',fontSize:13,fontWeight:700,color:'#fff',cursor:'pointer'}}>＋ Add</button>}
+                  <div style={{display:'flex',gap:8}}>{!done&&<button onClick={()=>setModal({type:'deposit',jar:j})} style={{background:`linear-gradient(135deg,${j.color},${j.color}CC)`,border:'none',borderRadius:16,padding:'9px 16px',fontSize:13,fontWeight:700,color:'#fff',cursor:'pointer'}}>＋ Add</button>}<button onClick={()=>handleDeleteJar(j)} style={{background:T.coralA,border:`1px solid ${T.coral}44`,borderRadius:16,padding:'9px 12px',fontSize:12,fontWeight:700,color:T.coral,cursor:'pointer'}}>🗑 Delete</button></div>
                 </div>
               </div>;})}
             <button onClick={()=>setModal('createJar')} style={{width:'100%',padding:'16px',background:'none',border:`2px dashed ${T.bdr}`,borderRadius:24,fontSize:14,fontWeight:600,color:T.muted,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',gap:8}}>✨ Create New Jar</button>
@@ -715,6 +757,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
               </button>)}
             </div>
             <div style={{fontSize:15,fontWeight:800,color:T.text,marginBottom:12}}>⚙️ Preferences</div>
+            <div style={{background:T.card,borderRadius:18,padding:16,marginBottom:10,border:`1px solid ${T.bdr}`}}><div style={{fontSize:11,fontWeight:800,color:T.muted,marginBottom:10}}>APPEARANCE</div><div style={{display:'flex',gap:7}}>{[{id:'light',label:'☀️ Light'},{id:'dark',label:'🌙 Dark'},{id:'system',label:'🖥 System'}].map(opt=><button key={opt.id} onClick={()=>setThemePreference(opt.id)} style={{flex:1,padding:'10px 5px',background:themePreference===opt.id?T.violet:T.slate,color:themePreference===opt.id?'#fff':T.muted,border:`1.5px solid ${themePreference===opt.id?T.violet:T.bdr}`,borderRadius:13,fontSize:11,fontWeight:700,cursor:'pointer'}}>{opt.label}</button>)}</div><div style={{fontSize:11,color:T.muted,marginTop:8}}>System follows your device appearance setting.</div></div>
             <SettingRow label="Daily Budget Limit" field="daily_limit" type="number" value={dailyLimit} prefix={sym} T={T} onChange={handleSettingChange}/>
             <SettingRow label="Monthly Budget" field="monthly_budget" type="number" value={settings?.monthly_budget??15000} prefix={sym} T={T} onChange={handleSettingChange}/>
             <SettingRow field="currency" type="currency" value={sym} T={T} onChange={handleSettingChange}/>
