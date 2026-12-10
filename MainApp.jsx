@@ -116,7 +116,13 @@ const CSS = `
   .app-page{width:100%;box-sizing:border-box;animation:pageEnter .28s ease both}
   @keyframes pageEnter{from{opacity:.72;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
   .desktop-nav{display:none}
-  .home-dashboard-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding-bottom:28px}
+  .home-dashboard-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;padding-bottom:32px}
+  .home-hero{position:relative;overflow:hidden}
+  .home-hero:before{content:"";position:absolute;right:-78px;top:94px;width:220px;height:220px;border-radius:50%;border:1px solid var(--app-accent,#8172D8);opacity:.10;box-shadow:0 0 0 22px rgba(129,114,216,.035),0 0 0 48px rgba(129,114,216,.025);pointer-events:none}
+  .home-quicklog,.home-recent{backdrop-filter:blur(16px)}
+  .home-quicklog{box-shadow:0 16px 44px rgba(25,35,55,.055)!important}
+  .home-quicklog button{transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
+  @media (hover:hover) and (pointer:fine){.home-quicklog button:hover{transform:translateY(-2px);box-shadow:0 9px 22px rgba(25,35,55,.07)}}
   .home-hero{min-width:0;border-radius:0 0 28px 28px}
   .home-quicklog{min-width:0}
   .home-recent{min-width:0}
@@ -657,10 +663,12 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
                 <button onClick={()=>setThemePreference(dark?'light':'dark')} style={{width:36,height:36,borderRadius:12,background:T.slate,border:`1px solid ${T.bdr}`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:18,cursor:'pointer'}}>{dark?'☀️':'🌙'}</button>
               </div>
               {/* Greeting */}
-              <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:14}}>
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:20}}>
                 <div>
-                  <div style={{fontSize:12,color:T.muted,fontWeight:500}}>{new Date().toLocaleDateString('en-IN',{weekday:'long',month:'long',day:'numeric'})}</div>
-                  <div style={{fontSize:20,fontWeight:800,color:T.text}}>👋 Hey, {settings?.name?.split(' ')[0]||'there'}!</div>
+                  <div style={{fontSize:9,color:T.violet,fontWeight:850,letterSpacing:2.2,marginBottom:8}}>YOUR FINANCIAL SPACE</div>
+                  <div style={{fontSize:clampFont(24,32),fontWeight:850,color:T.text,letterSpacing:'-1.1px',lineHeight:1.12}}>Good to see you,</div>
+                  <div style={{fontSize:clampFont(24,32),fontWeight:850,color:T.violet,letterSpacing:'-1.1px',lineHeight:1.12}}>{settings?.name?.split(' ')[0]||'there'}.</div>
+                  <div style={{fontSize:11,color:T.muted,marginTop:8}}>{new Date().toLocaleDateString('en-IN',{weekday:'long',month:'long',day:'numeric'})} <span style={{opacity:.5}}>·</span> One step closer to your goals</div>
                 </div>
                 <div style={{display:'flex',gap:7,marginTop:4}}>
                   <div style={{background:T.amber+'1C',border:`1.5px solid ${T.amber}44`,borderRadius:20,padding:'5px 11px',fontSize:13,fontWeight:700,color:'#A36A00',display:'flex',alignItems:'center',gap:3}}>🔥{streak}</div>
@@ -668,7 +676,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
                 </div>
               </div>
               {/* Gauge card */}
-              <div style={{background:T.card,borderRadius:28,padding:'18px 16px 20px',boxShadow:'0 4px 28px rgba(108,92,231,.10)',border:`1px solid ${T.bdr}`,marginBottom:16}}>
+              <div style={{background:`linear-gradient(145deg,${T.card},${T.slate})`,borderRadius:28,padding:'20px 18px 22px',boxShadow:'0 18px 48px rgba(25,35,55,.075)',border:`1px solid ${T.bdr}`,marginBottom:16}}>
                 {/* Emotion strip — tied to DAILY safe-to-spend, not vault */}
                 <div style={{display:'flex',alignItems:'center',gap:10,background:T.slate,borderRadius:16,padding:'10px 14px',marginBottom:14}}>
                   <span key={emoji} style={{fontSize:28,display:'inline-block',animation:'emojiBounce .45s cubic-bezier(.34,1.56,.64,1)'}}>{emoji}</span>
@@ -695,7 +703,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
               </div>
               <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:10}}>
                 {quickLogs.map(item=>{const hit=tapped===item.id;return <div key={item.id} style={{position:'relative'}}>
-                  <button onPointerDown={()=>tileDown(item)} onPointerUp={()=>tileUp(item)} onPointerLeave={()=>clearTimeout(lpTimer.current)} style={{width:'100%',background:hit?CAT[item.category||item.cat]?.a:T.card,border:`1.5px solid ${hit?CAT[item.category||item.cat]?.c+'88':T.bdr}`,borderRadius:20,padding:'14px 6px',cursor:'pointer',display:'flex',flexDirection:'column',alignItems:'center',gap:5,transform:hit?'scale(.9)':'scale(1)',transition:'all .15s cubic-bezier(.4,0,.2,1)'}}>
+                  <button onPointerDown={()=>tileDown(item)} onPointerUp={()=>tileUp(item)} onPointerLeave={()=>clearTimeout(lpTimer.current)} style={{width:'100%',background:hit?CAT[item.category||item.cat]?.a:`linear-gradient(145deg,${CAT[item.category||item.cat]?.a||T.slate},${T.card} 78%)`,border:`1.5px solid ${hit?CAT[item.category||item.cat]?.c+'88':(CAT[item.category||item.cat]?.c||T.bdr)+'33'}`,borderRadius:18,padding:'16px 6px',cursor:'pointer',display:'flex',flexDirection:'column',alignItems:'center',gap:5,transform:hit?'scale(.9)':'scale(1)',transition:'all .15s cubic-bezier(.4,0,.2,1)'}}>
                     <span style={{fontSize:24}}>{item.emoji||item.e}</span>
                     <span style={{fontSize:11,fontWeight:700,color:T.text,lineHeight:1.2}}>{item.label}</span>
                     <span style={{fontSize:11,color:T.muted}}>{sym}{item.amount||item.amt}</span>
