@@ -127,6 +127,12 @@ const CSS = `
     .home-quicklog>div:last-child{grid-template-columns:repeat(2,minmax(0,1fr))!important}
     .home-recent{grid-column:1 / -1;grid-row:3;padding:22px 24px!important;border:1px solid var(--app-accent, #8172D8)1A;border-radius:24px;background:var(--app-surface, transparent)}
   }
+  .home-financial-hero{position:relative;isolation:isolate;overflow:hidden}
+  .home-financial-hero:after{content:"";position:absolute;z-index:-1;right:-110px;top:-145px;width:310px;height:310px;border-radius:50%;background:radial-gradient(circle,rgba(139,119,246,.15),transparent 68%);pointer-events:none}
+  .profile-identity-card{position:relative;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 8% 0%,rgba(139,119,246,.25),transparent 48%),radial-gradient(ellipse at 95% 100%,rgba(72,190,145,.13),transparent 45%),linear-gradient(145deg,#171923,#10131A)!important;border:1px solid rgba(180,169,255,.22);box-shadow:0 22px 55px rgba(12,15,25,.16)}
+  .profile-identity-card:after{content:"";position:absolute;z-index:-1;right:-65px;bottom:-125px;width:260px;height:260px;border:1px solid rgba(180,169,255,.12);border-radius:50%;box-shadow:0 0 0 22px rgba(180,169,255,.025),0 0 0 46px rgba(180,169,255,.02)}
+  .profile-stat-grid>div{min-width:0}
+  @media (hover:hover) and (pointer:fine){.home-quicklog:hover,.home-recent:hover{box-shadow:0 20px 52px rgba(14,20,32,.075)!important}}
   .savings-page-kicker{font-size:9px;font-weight:850;letter-spacing:2.1px;color:var(--app-accent,#8b79f6);margin-bottom:7px}
   .signature-jar-card{position:relative;overflow:hidden;isolation:isolate;transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease}
   .signature-jar-card:before{content:"";position:absolute;z-index:-1;pointer-events:none;width:190px;height:190px;right:-105px;top:-112px;border-radius:50%;background:radial-gradient(circle,rgba(137,119,242,.12),transparent 70%)}
@@ -676,7 +682,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
           {/* ── HOME ── */}
           {tab==='home'&&<div className="app-page" style={{background:T.bg,minHeight:'100vh'}}>
             <div className="home-dashboard-grid">
-            <div className="home-hero" style={{padding:'38px 22px 0',background:`radial-gradient(ellipse at 12% 0%,${T.violet}20,transparent 44%),radial-gradient(ellipse at 92% 12%,${T.mint}15,transparent 38%)`}}>
+            <div className="home-hero home-financial-hero" style={{padding:'38px 22px 0',background:`radial-gradient(ellipse at 12% 0%,${T.violet}20,transparent 44%),radial-gradient(ellipse at 92% 12%,${T.mint}15,transparent 38%)`}}>
               {/* Time + dark mode */}
               <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
                 <div style={{display:'flex',alignItems:'center',gap:8}}>
@@ -717,7 +723,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
               </div>
             </div>
             {/* Quick Log */}
-            <div className="home-quicklog" style={{padding:'22px 20px 20px',marginBottom:20,background:T.card,border:`1px solid ${T.bdr}`,borderRadius:24,boxShadow:'0 14px 40px rgba(24,35,28,.045)'}}>
+            <div className="home-quicklog" style={{padding:'24px 22px 22px',marginBottom:20,background:T.card,border:`1px solid ${T.bdr}`,borderRadius:24,boxShadow:'0 14px 40px rgba(24,35,28,.045)'}}>
               <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
                 <div><div style={{fontSize:15,fontWeight:800,color:T.text}}>⚡ Quick Log</div><div style={{fontSize:10,color:T.muted,marginTop:1}}>Tap · Hold for custom amount</div></div>
                 <button onClick={()=>setModal({type:'editQL',item:{id:null,label:'',amount:30,category:'Food',emoji:'⭐'}})} style={{background:T.violetA,border:`1px solid ${T.violet}33`,borderRadius:14,padding:'6px 12px',fontSize:11,fontWeight:700,color:T.violet,cursor:'pointer'}}>✏️ Edit All</button>
@@ -735,7 +741,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
               </div>
             </div>
             {/* Recent */}
-            <div className="home-recent" style={{padding:'0 20px'}}>
+            <div className="home-recent" style={{padding:'22px 20px',borderRadius:24,background:T.card,border:`1px solid ${T.bdr}`}}>
               <div style={{fontSize:15,fontWeight:800,color:T.text,marginBottom:4}}>🕐 Recent</div>
               <div style={{fontSize:10,color:T.muted,marginBottom:12}}>Tap a row to reveal delete</div>
               {txnGroups.length===0&&<div style={{padding:'28px 16px',textAlign:'center',background:T.card,borderRadius:20,border:`1px dashed ${T.bdr}`,color:T.muted,fontSize:13}}><div style={{fontSize:30,marginBottom:6}}>🧾</div>No spends yet — tap a Quick Log tile or ＋ to log your first one</div>}
@@ -829,7 +835,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
 
           {/* ── PROFILE ── */}
           {tab==='profile'&&<div className="app-page" style={{padding:'52px 20px 20px',background:T.bg,minHeight:'100vh'}}>
-            <div style={{background:`linear-gradient(135deg,${T.violet},#9B8FFB,#C599F7)`,borderRadius:28,padding:28,marginBottom:16,color:'#fff',textAlign:'center',position:'relative'}}>
+            <div style={{borderRadius:30,padding:'30px 26px',marginBottom:18,color:'#fff',textAlign:'center',position:'relative'}}>
               <button onClick={()=>setModal('editProfile')} style={{position:'absolute',top:16,right:16,background:'rgba(255,255,255,.2)',border:'1px solid rgba(255,255,255,.3)',borderRadius:12,padding:'6px 12px',color:'#fff',fontSize:12,fontWeight:700,cursor:'pointer'}}>✏️ Edit</button>
               {userAvatar
                 ? <img src={userAvatar} alt="avatar" style={{width:76,height:76,borderRadius:'50%',border:'3px solid rgba(255,255,255,.3)',margin:'0 auto 12px',display:'block'}}/>
@@ -842,7 +848,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
                 <div style={{height:7,background:'rgba(255,255,255,.18)',borderRadius:4}}><div style={{height:'100%',width:`${((totalSaved%1000)/1000)*100}%`,background:'rgba(255,255,255,.85)',borderRadius:4,transition:'width 1s'}}/></div>
               </div>
             </div>
-            <div style={{display:'flex',gap:10,marginBottom:18}}>
+            <div className="profile-stat-grid" style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:10,marginBottom:22}}>
               <StatCard emoji="🔥" label="Day Streak" value={streak} color={T.amber} T={T}/>
               <StatCard emoji="💰" label="Total Saved" value={f(totalSaved,sym)} color={T.mint} T={T}/>
               <StatCard emoji="🏆" label="Badges" value={`${mergedBadges.filter(b=>b.earned).length}/${mergedBadges.length}`} color={T.violet} T={T}/>
