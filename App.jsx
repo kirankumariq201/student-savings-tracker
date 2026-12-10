@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { useAuth } from './useAuth.js';
 import { useSync } from './useSync.js';
 import { useStore } from './useStore.js';
 import LoginScreen from './LoginScreen.jsx';
 import MainApp from './MainApp.jsx';
+import WelcomeCelebration from './WelcomeCelebration.jsx';
 
 /* ── Splash / loading screen ─────────────────────────────── */
 function Splash({ text = 'Loading…' }) {
@@ -33,11 +35,35 @@ function Splash({ text = 'Loading…' }) {
 export default function App() {
   const { user, loading: authLoading, signInWithGoogle, signOut } = useAuth();
   const dataLoading = useStore(s => s.loading);
+  const [showWelcome, setShowWelcome] = useState(() => {
+    try {
+      const pending = sessionStorage.getItem('sst-google-login-pending') === '1';
+      if (pending) sessionStorage.removeItem('sst-google-login-pending');
+      return pending;
+    } catch { return false; }
+  });
   useSync();
 
+  const handleGoogleSignIn = async () => {
+    try {
+      sessionStorage.setItem('sst-google-login-pending', '1');
+      const result = await signInWithGoogle();
+      if (result?.error) sessionStorage.removeItem('sst-google-login-pending');
+    } catch (error) {
+      sessionStorage.removeItem('sst-google-login-pending');
+      throw error;
+    }
+  };
+
   if (authLoading) return <Splash text="Checking session…" />;
-  if (!user) return <LoginScreen onSignIn={signInWithGoogle} />;
+  if (!user) return <LoginScreen onSignIn={handleGoogleSignIn} />;
   if (dataLoading) return <Splash text="Loading your data…" />;
 
-  return <MainApp onSignOut={signOut} userEmail={user.email} userAvatar={user.user_metadata?.avatar_url} />;
+  return <>
+    <MainApp onSignOut={signOut} userEmail={user.email} userAvatar={user.user_metadata?.avatar_url} />
+    {showWelcome && <WelcomeCelebration
+      name={user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split('@')[0] || 'there'}
+      onDone={() => setShowWelcome(false)}
+    />}
+  </>;
 }
