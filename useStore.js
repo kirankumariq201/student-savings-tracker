@@ -68,10 +68,11 @@ export const useStore = create((set, get) => ({
   addTxn: async (data) => {
     const txn = { ...data, id: crypto.randomUUID(), created_at: new Date().toISOString() };
     set(s => ({ txns: [txn, ...s.txns] }));
-    try { await db.addTxn(txn); }
+    try { await db.addTxn(txn); return txn.id; }
     catch (e) {
       console.error(e);
       set(s => ({ txns: s.txns.filter(t => t.id !== txn.id), error: MSG }));
+      return null;
     }
   },
 
@@ -89,6 +90,13 @@ export const useStore = create((set, get) => ({
       console.error(e);
       set(s => ({ jars: s.jars.filter(j => j.id !== jar.id), error: MSG }));
     }
+  },
+
+  deleteJar: async (id) => {
+    const previous = get().jars;
+    set({ jars: previous.filter(j => j.id !== id) });
+    try { await db.deleteJar(id); }
+    catch (e) { console.error(e); set({ jars: previous, error: MSG }); }
   },
 
   updateJarBalance: async (id, current_balance) => {
