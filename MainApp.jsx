@@ -9,13 +9,22 @@ import { useStore } from './useStore.js';
 
 /* ── THEME ─────────────────────────────────────────────────── */
 const makeT = dark => ({
-  violet:'#6C5CE7', mint:'#00F0A8', coral:'#FF6584', amber:'#FDCB6E',
-  violetA:'rgba(108,92,231,.12)', mintA:'rgba(0,240,168,.12)',
-  coralA:'rgba(255,101,132,.12)', amberA:'rgba(253,203,110,.12)',
-  bg:    dark?'#0D0D1F':'#ECEEF9', card:  dark?'#1A1A30':'#FFFFFF',
-  text:  dark?'#ECEEF9':'#1E1E38', muted: dark?'#636E72':'#8892A4',
-  slate: dark?'#232340':'#F4F6FC', bdr:   dark?'rgba(255,255,255,.08)':'rgba(108,92,231,.10)',
-  inBg:  dark?'#232340':'#F4F6FC',
+  /* A restrained palette: warm porcelain for light mode, ink and graphite for dark. */
+  violet: dark ? '#A99AF4' : '#6656C8',
+  mint: dark ? '#72D8B5' : '#328B70',
+  coral: dark ? '#F08D96' : '#C85F6B',
+  amber: dark ? '#E8C17A' : '#A97832',
+  violetA: dark ? 'rgba(169,154,244,.14)' : 'rgba(102,86,200,.09)',
+  mintA: dark ? 'rgba(114,216,181,.13)' : 'rgba(50,139,112,.10)',
+  coralA: dark ? 'rgba(240,141,150,.13)' : 'rgba(200,95,107,.09)',
+  amberA: dark ? 'rgba(232,193,122,.14)' : 'rgba(169,120,50,.10)',
+  bg: dark ? '#111318' : '#F3F6F3',
+  card: dark ? '#1B1E24' : '#FFFFFF',
+  text: dark ? '#F0F2F0' : '#202A25',
+  muted: dark ? '#9AA39D' : '#78847D',
+  slate: dark ? '#252A30' : '#E9F0EB',
+  bdr: dark ? 'rgba(238,245,239,.09)' : 'rgba(39,76,55,.11)',
+  inBg: dark ? '#252A30' : '#EDF2EE',
 });
 
 /* ── CATEGORIES ─────────────────────────────────────────────── */
@@ -99,12 +108,18 @@ const CSS = `
   input[type=number]::-webkit-outer-spin-button,
   input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
   ::-webkit-scrollbar{display:none}
-  button:active{transform:scale(.93)}
-  .app-shell{width:100%;max-width:430px;min-height:100dvh;position:relative;background:var(--app-bg)}
-  .app-content{min-width:0;padding-bottom:90px;overflow-x:hidden}
-  .app-page{width:100%;box-sizing:border-box}
+  button{font-family:inherit;-webkit-tap-highlight-color:transparent;transition:transform .18s ease,box-shadow .2s ease,border-color .2s ease,background-color .2s ease}
+  button:active{transform:scale(.985)}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--app-accent, #8172D8);outline-offset:3px}
+  .app-shell{width:100%;max-width:430px;min-height:100dvh;position:relative;background:var(--app-bg);isolation:isolate}
+  .app-content{min-width:0;padding-bottom:90px;overflow-x:hidden;position:relative}
+  .app-page{width:100%;box-sizing:border-box;animation:pageEnter .28s ease both}
+  @keyframes pageEnter{from{opacity:.72;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
   .desktop-nav{display:none}
-  @media (min-width:900px){.app-shell{max-width:1480px;margin:0 auto;display:flex;align-items:stretch}.desktop-nav{display:flex;flex-direction:column;position:fixed;top:0;bottom:0;width:224px;z-index:80}.app-content{margin-left:224px;width:calc(100% - 224px);padding:0 28px 40px;overflow:visible}.app-page{max-width:1180px;margin:0 auto;min-height:100dvh;padding-left:28px!important;padding-right:28px!important}.mobile-nav{display:none!important}.app-fab{position:fixed!important;left:auto!important;right:34px!important;bottom:30px!important;transform:none!important}}
+  .chart-empty{line-height:1.65}
+  @media (hover:hover) and (pointer:fine){button:not(:disabled):hover{filter:brightness(1.025)}}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+  @media (min-width:900px){.app-shell{max-width:1600px;margin:0 auto;display:flex;align-items:stretch}.desktop-nav{display:flex;flex-direction:column;position:fixed;top:0;bottom:0;width:248px;z-index:80;backdrop-filter:blur(22px)}.app-content{margin-left:248px;width:calc(100% - 248px);padding:0 34px 44px;overflow:visible}.app-page{max-width:1240px;margin:0 auto;min-height:100dvh;padding-left:30px!important;padding-right:30px!important}.mobile-nav{display:none!important}.app-fab{position:fixed!important;left:auto!important;right:34px!important;bottom:30px!important;transform:none!important}}
   @media (min-width:600px) and (max-width:899px){.app-shell{max-width:760px;margin:0 auto}.app-page{padding-left:26px!important;padding-right:26px!important}}
   @media (max-width:380px){.app-page{padding-left:14px!important;padding-right:14px!important}}
   .chart-empty{min-height:190px;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--chart-muted);font-size:13px;padding:20px;box-sizing:border-box}
@@ -164,8 +179,22 @@ function BottomNav({tab,setTab,T}){
 }
 
 function DesktopNav({tab,setTab,T}){
-  const items=[{id:'home',e:'🏠',l:'Overview'},{id:'jars',e:'🏦',l:'Savings jars'},{id:'analytics',e:'📊',l:'Analytics'},{id:'profile',e:'👤',l:'Profile'}];
-  return <aside className="desktop-nav" style={{background:T.card,borderRight:`1px solid ${T.bdr}`}}><div style={{padding:'28px 20px 24px',fontSize:19,fontWeight:900,color:T.violet}}>💰 Student Saver</div><div style={{padding:'0 12px',display:'grid',gap:7}}>{items.map(item=><button key={item.id} onClick={()=>setTab(item.id)} style={{display:'flex',alignItems:'center',gap:12,padding:'13px 14px',border:0,borderRadius:13,textAlign:'left',background:tab===item.id?T.violetA:'transparent',color:tab===item.id?T.violet:T.muted,fontSize:14,fontWeight:tab===item.id?800:600,cursor:'pointer'}}><span style={{fontSize:19}}>{item.e}</span>{item.l}</button>)}</div><div style={{marginTop:'auto',padding:20,fontSize:11,color:T.muted,lineHeight:1.6}}>Your money, clearly organised.<br/>Changes sync to your account.</div></aside>;
+  const items=[{id:'home',e:'◫',l:'Overview'},{id:'jars',e:'◈',l:'Savings goals'},{id:'analytics',e:'⌁',l:'Insights'},{id:'profile',e:'◎',l:'Profile'}];
+  return <aside className="desktop-nav" style={{background:T.card,borderRight:`1px solid ${T.bdr}`,boxShadow:'8px 0 36px rgba(20,35,27,.025)'}}>
+    <div style={{padding:'30px 25px 34px',display:'flex',alignItems:'center',gap:12}}>
+      <div style={{width:38,height:38,borderRadius:13,display:'grid',placeItems:'center',background:T.violetA,color:T.violet,fontSize:20,fontWeight:800}}>S</div>
+      <div><div style={{fontSize:16,fontWeight:850,letterSpacing:'-.5px',color:T.text}}>Student Saver</div><div style={{fontSize:10,fontWeight:650,letterSpacing:1.5,color:T.muted,marginTop:3}}>MONEY, IN FOCUS</div></div>
+    </div>
+    <div style={{padding:'0 15px',display:'grid',gap:6}}>
+      <div style={{padding:'0 12px 10px',fontSize:9,fontWeight:800,letterSpacing:1.8,color:T.muted}}>WORKSPACE</div>
+      {items.map(item=><button key={item.id} onClick={()=>setTab(item.id)} style={{display:'flex',alignItems:'center',gap:13,padding:'13px 14px',border:0,borderRadius:12,textAlign:'left',background:tab===item.id?T.violetA:'transparent',color:tab===item.id?T.violet:T.muted,fontSize:13,fontWeight:tab===item.id?800:650,cursor:'pointer',letterSpacing:'.1px',boxShadow:tab===item.id?'inset 2px 0 0 '+T.violet:'none'}}>
+        <span style={{width:22,textAlign:'center',fontSize:20,lineHeight:1}}>{item.e}</span>{item.l}
+      </button>)}
+    </div>
+    <div style={{marginTop:'auto',padding:'18px 22px 24px'}}>
+      <div style={{borderTop:`1px solid ${T.bdr}`,paddingTop:17,fontSize:10,color:T.muted,lineHeight:1.8}}>A clearer relationship with money.<br/><span style={{color:T.violet,fontWeight:750}}>Your progress, at a glance.</span></div>
+    </div>
+  </aside>;
 }
 
 /* ── TXN ROW ────────────────────────────────────────────────── */
@@ -600,7 +629,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
   return <>
     <style>{CSS}</style>
     <div style={{background:T.bg,minHeight:'100dvh',display:'flex',flexDirection:'column',alignItems:'center'}}>
-      <div className="app-shell" style={{'--app-bg':T.bg,width:'100%',minHeight:'100dvh',position:'relative',background:T.bg}}>
+      <div className="app-shell" style={{'--app-bg':T.bg,'--app-accent':T.violet,width:'100%',minHeight:'100dvh',position:'relative',background:T.bg}}>
         <DesktopNav tab={tab} setTab={setTab} T={T}/>
         <div className="app-content">
 
