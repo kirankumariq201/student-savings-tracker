@@ -531,6 +531,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
     if(!jar)return;
     checkMilestones(jarId, jar.current_balance, jar.current_balance+amount, jar.target_amount);
     updateJarBalance(jarId, jar.current_balance+amount);
+    addTxn({amount,category:'Savings',label:`Deposit → ${jar.name}`,type:'vaultDeposit',jar_id:jarId});
     toast2(`💰 ${sym}${amount} added to jar!`);
   };
   const handleSweep = amounts => {
