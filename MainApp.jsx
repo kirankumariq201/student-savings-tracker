@@ -70,7 +70,9 @@ const BADGES_META = [
 
 /* ── HELPERS ────────────────────────────────────────────────── */
 const isToday  = iso => new Date(iso).toDateString() === new Date().toDateString();
-const dayOf    = iso => new Date(iso).toDateString();
+const validDate = value => { const d=new Date(value); return Number.isNaN(d.getTime())?null:d; };
+const dayOf    = iso => validDate(iso)?.toDateString() || '';
+const dateKey  = value => { const d=validDate(value); return d?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`:''; };
 const hm       = iso => new Date(iso).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true});
 const f        = (n,s) => s + Math.round(n).toLocaleString('en-IN');
 const safeNum  = s => { const v=parseFloat(String(s).replace(/[^0-9.]/g,'')); return isFinite(v)&&v>0?Math.round(v*100)/100:null; };
@@ -98,6 +100,14 @@ const CSS = `
   input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
   ::-webkit-scrollbar{display:none}
   button:active{transform:scale(.93)}
+  .app-shell{width:100%;max-width:430px;min-height:100dvh;position:relative;background:var(--app-bg)}
+  .app-content{min-width:0;padding-bottom:90px;overflow-x:hidden}
+  .app-page{width:100%;box-sizing:border-box}
+  .desktop-nav{display:none}
+  @media (min-width:900px){.app-shell{max-width:1480px;margin:0 auto;display:flex;align-items:stretch}.desktop-nav{display:flex;flex-direction:column;position:fixed;top:0;bottom:0;width:224px;z-index:80}.app-content{margin-left:224px;width:calc(100% - 224px);padding:0 28px 40px;overflow:visible}.app-page{max-width:1180px;margin:0 auto;min-height:100dvh;padding-left:28px!important;padding-right:28px!important}.mobile-nav{display:none!important}.app-fab{position:fixed!important;left:auto!important;right:34px!important;bottom:30px!important;transform:none!important}}
+  @media (min-width:600px) and (max-width:899px){.app-shell{max-width:760px;margin:0 auto}.app-page{padding-left:26px!important;padding-right:26px!important}}
+  @media (max-width:380px){.app-page{padding-left:14px!important;padding-right:14px!important}}
+  .chart-empty{min-height:190px;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--chart-muted);font-size:13px;padding:20px;box-sizing:border-box}
 `;
 const CC = ['#6C5CE7','#00F0A8','#FF6584','#FDCB6E','#A29BFE','#55EFC4','#fd79a8'];
 
@@ -145,12 +155,17 @@ function Gauge({safe,limit,sym,T}){
 /* ── BOTTOM NAV ─────────────────────────────────────────────── */
 function BottomNav({tab,setTab,T}){
   const items=[{id:'home',e:'🏠',l:'Home'},{id:'jars',e:'🏦',l:'Jars'},{id:'analytics',e:'📊',l:'Analytics'},{id:'profile',e:'👤',l:'Profile'}];
-  return <div style={{position:'fixed',bottom:0,left:'50%',transform:'translateX(-50%)',width:'100%',maxWidth:430,background:T.card+'F5',borderTop:`1px solid ${T.bdr}`,display:'flex',padding:'8px 0 20px',zIndex:100,backdropFilter:'blur(16px)'}}>
+  return <div className="mobile-nav" style={{position:'fixed',bottom:0,left:'50%',transform:'translateX(-50%)',width:'100%',maxWidth:430,background:T.card+'F5',borderTop:`1px solid ${T.bdr}`,display:'flex',padding:'8px 0 20px',zIndex:100,backdropFilter:'blur(16px)'}}>
     {items.map(it=><button key={it.id} onClick={()=>setTab(it.id)} style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',gap:2,background:'none',border:'none',cursor:'pointer',padding:'4px 0',opacity:tab===it.id?1:.38,transition:'opacity .2s'}}>
       <span style={{fontSize:22}}>{it.e}</span>
       <span style={{fontSize:10,fontWeight:700,color:tab===it.id?T.violet:T.muted}}>{it.l}</span>
     </button>)}
   </div>;
+}
+
+function DesktopNav({tab,setTab,T}){
+  const items=[{id:'home',e:'🏠',l:'Overview'},{id:'jars',e:'🏦',l:'Savings jars'},{id:'analytics',e:'📊',l:'Analytics'},{id:'profile',e:'👤',l:'Profile'}];
+  return <aside className="desktop-nav" style={{background:T.card,borderRight:`1px solid ${T.bdr}`}}><div style={{padding:'28px 20px 24px',fontSize:19,fontWeight:900,color:T.violet}}>💰 Student Saver</div><div style={{padding:'0 12px',display:'grid',gap:7}}>{items.map(item=><button key={item.id} onClick={()=>setTab(item.id)} style={{display:'flex',alignItems:'center',gap:12,padding:'13px 14px',border:0,borderRadius:13,textAlign:'left',background:tab===item.id?T.violetA:'transparent',color:tab===item.id?T.violet:T.muted,fontSize:14,fontWeight:tab===item.id?800:600,cursor:'pointer'}}><span style={{fontSize:19}}>{item.e}</span>{item.l}</button>)}</div><div style={{marginTop:'auto',padding:20,fontSize:11,color:T.muted,lineHeight:1.6}}>Your money, clearly organised.<br/>Changes sync to your account.</div></aside>;
 }
 
 /* ── TXN ROW ────────────────────────────────────────────────── */
@@ -421,6 +436,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
   const [tab,     setTab    ] = useState('home');
   const [modal,   setModal  ] = useState(null);
   const [aView,   setAView  ] = useState('bar');
+  const [aRange, setARange] = useState(7);
   const [tapped,  setTapped ] = useState(null);
   const [confetti,setConfetti]= useState(null);
   const [toast,   setToast  ] = useState(null);
@@ -465,14 +481,10 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
   const totalTarget= useMemo(() => jars.reduce((s,j) => s+(j.target_amount||0), 0), [jars]);
   const vaultPct   = useMemo(() => totalTarget>0 ? (totalSaved/totalTarget)*100 : 0, [totalSaved,totalTarget]);
 
-  const catTotals = useMemo(() => {
-    const m={};txns.filter(t=>t.type==='expense').forEach(t=>{const c=t.category||t.cat;m[c]=(m[c]||0)+(t.amount||t.amt||0);});
-    return Object.entries(m).map(([name,value])=>({name,value})).sort((a,b)=>b.value-a.value);
-  },[txns]);
-  const barData = useMemo(()=>Array.from({length:7},(_,i)=>{
-    const dt=new Date();dt.setDate(dt.getDate()-(6-i));const ds=dt.toDateString();
-    return {name:i===6?'Today':dt.toLocaleDateString('en-IN',{weekday:'short'}),spend:txns.filter(t=>dayOf(t.created_at||t.ts)===ds&&t.type==='expense').reduce((s,t)=>s+(t.amount||t.amt||0),0),isToday:i===6};
-  }),[txns]);
+  const expenseTxns=useMemo(()=>txns.filter(t=>t.type==='expense'),[txns]);
+  const catTotals=useMemo(()=>{const totals=new Map();expenseTxns.forEach(t=>{const category=t.category||t.cat||'Other';const amount=Number(t.amount??t.amt??0);if(Number.isFinite(amount)&&amount>0)totals.set(category,(totals.get(category)||0)+amount);});return Array.from(totals,([name,value])=>({name,value})).sort((a,b)=>b.value-a.value);},[expenseTxns]);
+  const barData=useMemo(()=>{const today=new Date(),daily=new Map();expenseTxns.forEach(t=>{const key=dateKey(t.created_at||t.ts||t.date);if(!key)return;const amount=Number(t.amount??t.amt??0);if(Number.isFinite(amount)&&amount>0)daily.set(key,(daily.get(key)||0)+amount);});return Array.from({length:aRange},(_,i)=>{const dt=new Date(today.getFullYear(),today.getMonth(),today.getDate()-(aRange-1-i));const key=dateKey(dt),isToday=i===aRange-1;return {name:aRange===7?(isToday?'Today':dt.toLocaleDateString('en-IN',{weekday:'short'})):dt.toLocaleDateString('en-IN',{day:'numeric',month:'short'}),spend:daily.get(key)||0,isToday};});},[expenseTxns,aRange]);
+  const analyticsTotal=useMemo(()=>barData.reduce((sum,item)=>sum+item.spend,0),[barData]);
   const txnGroups = useMemo(()=>{
     const g={};txns.slice(0,40).forEach(t=>{const l=dayLabel(t.created_at||t.ts);(g[l]=g[l]||[]).push(t);});
     return Object.entries(g);
@@ -587,11 +599,12 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
   return <>
     <style>{CSS}</style>
     <div style={{background:T.bg,minHeight:'100dvh',display:'flex',flexDirection:'column',alignItems:'center'}}>
-      <div style={{width:'100%',maxWidth:430,minHeight:'100dvh',position:'relative',background:T.bg}}>
-        <div style={{paddingBottom:90,overflowX:'hidden'}}>
+      <div className="app-shell" style={{'--app-bg':T.bg,width:'100%',minHeight:'100dvh',position:'relative',background:T.bg}}>
+        <DesktopNav tab={tab} setTab={setTab} T={T}/>
+        <div className="app-content">
 
           {/* ── HOME ── */}
-          {tab==='home'&&<div style={{background:T.bg,minHeight:'100vh'}}>
+          {tab==='home'&&<div className="app-page" style={{background:T.bg,minHeight:'100vh'}}>
             <div style={{padding:'52px 20px 0',background:`linear-gradient(160deg,${T.violet}08,${T.mint}05)`}}>
               {/* Time + dark mode */}
               <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
@@ -663,7 +676,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
           </div>}
 
           {/* ── JARS ── */}
-          {tab==='jars'&&<div style={{padding:'52px 20px 20px',background:T.bg,minHeight:'100vh'}}>
+          {tab==='jars'&&<div className="app-page" style={{padding:'52px 20px 20px',background:T.bg,minHeight:'100vh'}}>
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:16}}>
               <div><div style={{fontSize:22,fontWeight:800,color:T.text}}>🏦 Savings Jars</div><div style={{fontSize:13,color:T.muted,marginTop:2}}>{f(totalSaved,sym)} of {f(totalTarget,sym)} saved</div></div>
               {safe>0&&<button onClick={openSweep} style={{background:`linear-gradient(135deg,${T.mint},#00C98E)`,border:'none',borderRadius:20,padding:'9px 16px',fontSize:13,fontWeight:700,color:'#003D2E',cursor:'pointer'}}>💸 {f(safe,sym)}</button>}
@@ -700,25 +713,25 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
           </div>}
 
           {/* ── ANALYTICS ── */}
-          {tab==='analytics'&&<div style={{padding:'52px 20px 20px',background:T.bg,minHeight:'100vh'}}>
+          {tab==='analytics'&&<div className="app-page" style={{padding:'52px 20px 20px',background:T.bg,minHeight:'100vh'}}>
             <div style={{fontSize:22,fontWeight:800,color:T.text,marginBottom:4}}>📊 Insights</div>
-            <div style={{fontSize:13,color:T.muted,marginBottom:20}}>7-day: {f(barData.reduce((s,d)=>s+d.spend,0),sym)}</div>
+            <div style={{fontSize:13,color:T.muted,marginBottom:16}}>{aRange}-day spending: {f(analyticsTotal,sym)} · updates as transactions are added</div><div style={{display:'flex',gap:7,marginBottom:18}}>{[7,30,90].map(days=><button key={days} onClick={()=>setARange(days)} style={{flex:1,padding:'9px 8px',borderRadius:12,border:`1px solid ${aRange===days?T.violet:T.bdr}`,background:aRange===days?T.violetA:T.card,color:aRange===days?T.violet:T.muted,fontSize:12,fontWeight:800,cursor:'pointer'}}>{days} days</button>)}</div>
             <div style={{display:'flex',background:T.slate,borderRadius:18,padding:4,marginBottom:20}}>
               {[{id:'bar',l:'📊 Bar'},{id:'donut',l:'🍩 Donut'},{id:'funnel',l:'🔻 Funnel'}].map(v=><button key={v.id} onClick={()=>setAView(v.id)} style={{flex:1,padding:'9px 4px',border:'none',borderRadius:14,background:aView===v.id?T.card:'none',fontSize:12,fontWeight:700,color:aView===v.id?T.violet:T.muted,cursor:'pointer',transition:'all .25s',boxShadow:aView===v.id?'0 2px 8px rgba(108,92,231,.12)':'none'}}>{v.l}</button>)}
             </div>
             <div style={{background:T.card,borderRadius:24,padding:'20px 12px',marginBottom:20,border:`1px solid ${T.bdr}`}}>
               {aView==='bar'&&<><div style={{fontSize:13,fontWeight:700,color:T.text,marginBottom:12,paddingLeft:8}}>Daily spending — last 7 days</div>
-                <ResponsiveContainer width="100%" height={170}><BarChart data={barData} barSize={28} margin={{top:4,right:8,bottom:0,left:0}}>
+                {analyticsTotal===0?<div className="chart-empty" style={{'--chart-muted':T.muted}}>No expense records in this period yet. Add an expense and the chart will update automatically.</div>:<ResponsiveContainer width="100%" height={220}><BarChart data={barData} barSize={aRange===7?28:12} margin={{top:4,right:12,bottom:0,left:0}}>
                   <XAxis dataKey="name" tick={{fontSize:10,fill:T.muted}} axisLine={false} tickLine={false}/>
                   <YAxis tick={{fontSize:9,fill:T.muted}} axisLine={false} tickLine={false} tickFormatter={v=>`${sym}${v}`} width={42}/>
                   <Tooltip formatter={v=>[f(v,sym),'Spent']} contentStyle={{borderRadius:14,border:`1px solid ${T.bdr}`,fontSize:12,background:T.card,color:T.text}}/>
                   <Bar dataKey="spend" radius={[8,8,0,0]}>{barData.map((e,i)=><Cell key={i} fill={e.isToday?T.violet:T.violet+'77'}/>)}</Bar>
-                </BarChart></ResponsiveContainer></>}
+                </BarChart></ResponsiveContainer>}</>}
               {aView==='donut'&&<><div style={{fontSize:13,fontWeight:700,color:T.text,marginBottom:12,paddingLeft:8}}>Spending by category</div>
-                <ResponsiveContainer width="100%" height={190}><PieChart><Pie data={catTotals} cx="50%" cy="50%" innerRadius={55} outerRadius={82} dataKey="value" paddingAngle={3}>{catTotals.map((_,i)=><Cell key={i} fill={C6[i%C6.length]}/>)}</Pie><Tooltip formatter={(v,n)=>[f(v,sym),n]} contentStyle={{borderRadius:14,border:`1px solid ${T.bdr}`,fontSize:12,background:T.card,color:T.text}}/></PieChart></ResponsiveContainer>
+                {catTotals.length===0?<div className="chart-empty" style={{'--chart-muted':T.muted}}>No category spending yet. Your breakdown will appear here.</div>:<ResponsiveContainer width="100%" height={220}><PieChart><Pie data={catTotals} cx="50%" cy="50%" innerRadius={55} outerRadius={82} dataKey="value" paddingAngle={3}>{catTotals.map((_,i)=><Cell key={i} fill={C6[i%C6.length]}/>)}</Pie><Tooltip formatter={(v,n)=>[f(v,sym),n]} contentStyle={{borderRadius:14,border:`1px solid ${T.bdr}`,fontSize:12,background:T.card,color:T.text}}/></PieChart></ResponsiveContainer>}
                 <div style={{display:'flex',flexWrap:'wrap',gap:8,padding:'0 8px'}}>{catTotals.map((c,i)=><div key={c.name} style={{display:'flex',alignItems:'center',gap:4}}><div style={{width:8,height:8,borderRadius:'50%',background:C6[i%C6.length]}}/><span style={{fontSize:11,color:T.muted}}>{c.name}</span></div>)}</div></>}
               {aView==='funnel'&&<><div style={{fontSize:13,fontWeight:700,color:T.text,marginBottom:14,paddingLeft:8}}>Spending pyramid</div>
-                {catTotals.map((cat,i)=>{const tot=catTotals.reduce((s,c)=>s+c.value,0);const w=Math.max(15,(cat.value/catTotals[0].value)*100);const col=C6[i%C6.length];
+                {catTotals.length===0?<div className="chart-empty" style={{'--chart-muted':T.muted}}>No category spending to display yet.</div>:catTotals.map((cat,i)=>{const tot=catTotals.reduce((s,c)=>s+c.value,0);const w=Math.max(15,(cat.value/(catTotals[0]?.value||1))*100);const col=C6[i%C6.length];
                   return <div key={cat.name} style={{display:'flex',alignItems:'center',gap:10,marginBottom:10}}>
                     <div style={{width:56,fontSize:11,fontWeight:600,color:T.muted,textAlign:'right',flexShrink:0}}>{CAT[cat.name]?.e} {cat.name}</div>
                     <div style={{flex:1,height:28,background:T.slate,borderRadius:8,overflow:'hidden'}}><div style={{height:'100%',width:`${w}%`,background:`linear-gradient(90deg,${col}66,${col})`,borderRadius:8,display:'flex',alignItems:'center',justifyContent:'flex-end',paddingRight:8,transition:'width .8s cubic-bezier(.4,0,.2,1)'}}><span style={{fontSize:10,fontWeight:700,color:'#fff'}}>{f(cat.value,sym)}</span></div></div>
@@ -735,7 +748,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
           </div>}
 
           {/* ── PROFILE ── */}
-          {tab==='profile'&&<div style={{padding:'52px 20px 20px',background:T.bg,minHeight:'100vh'}}>
+          {tab==='profile'&&<div className="app-page" style={{padding:'52px 20px 20px',background:T.bg,minHeight:'100vh'}}>
             <div style={{background:`linear-gradient(135deg,${T.violet},#9B8FFB,#C599F7)`,borderRadius:28,padding:28,marginBottom:16,color:'#fff',textAlign:'center',position:'relative'}}>
               <button onClick={()=>setModal('editProfile')} style={{position:'absolute',top:16,right:16,background:'rgba(255,255,255,.2)',border:'1px solid rgba(255,255,255,.3)',borderRadius:12,padding:'6px 12px',color:'#fff',fontSize:12,fontWeight:700,cursor:'pointer'}}>✏️ Edit</button>
               {userAvatar
@@ -777,7 +790,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
         </div>
 
         {/* FAB */}
-        <button onClick={()=>setModal({type:'txn',initCat:'Food',initAmt:'',initLbl:''})} style={{position:'fixed',bottom:78,right:'max(16px, calc((100vw - 430px)/2 + 16px))',width:56,height:56,borderRadius:'50%',background:`linear-gradient(135deg,${T.violet},#9B8FFB)`,border:'none',color:'#fff',fontSize:26,cursor:'pointer',boxShadow:`0 6px 24px ${T.violet}88`,zIndex:90,display:'flex',alignItems:'center',justifyContent:'center'}}>＋</button>
+        <button className="app-fab" onClick={()=>setModal({type:'txn',initCat:'Food',initAmt:'',initLbl:''})} style={{position:'fixed',bottom:78,right:'max(16px, calc((100vw - 430px)/2 + 16px))',width:56,height:56,borderRadius:'50%',background:`linear-gradient(135deg,${T.violet},#9B8FFB)`,border:'none',color:'#fff',fontSize:26,cursor:'pointer',boxShadow:`0 6px 24px ${T.violet}88`,zIndex:90,display:'flex',alignItems:'center',justifyContent:'center'}}>＋</button>
         <BottomNav tab={tab} setTab={setTab} T={T}/>
 
         {/* ── MODALS ── */}
