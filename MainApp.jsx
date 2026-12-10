@@ -116,6 +116,17 @@ const CSS = `
   .app-page{width:100%;box-sizing:border-box;animation:pageEnter .28s ease both}
   @keyframes pageEnter{from{opacity:.72;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
   .desktop-nav{display:none}
+  .home-dashboard-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding-bottom:28px}
+  .home-hero{min-width:0;border-radius:0 0 28px 28px}
+  .home-quicklog{min-width:0}
+  .home-recent{min-width:0}
+  @media (min-width:900px){
+    .home-dashboard-grid{grid-template-columns:minmax(0,1.55fr) minmax(300px,.85fr);gap:22px 26px;padding:24px 26px 36px;align-items:start}
+    .home-hero{grid-column:1;grid-row:1 / span 2;border-radius:28px;padding:28px 26px 26px!important;background:radial-gradient(ellipse at 10% 0%,rgba(120,102,220,.16),transparent 48%),radial-gradient(ellipse at 95% 8%,rgba(65,170,130,.12),transparent 42%)!important;border:1px solid var(--app-accent, #8172D8)22}
+    .home-quicklog{grid-column:2;grid-row:1;margin:0!important;padding:22px!important;align-self:stretch}
+    .home-quicklog>div:last-child{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+    .home-recent{grid-column:1 / -1;grid-row:3;padding:22px 24px!important;border:1px solid var(--app-accent, #8172D8)1A;border-radius:24px;background:var(--app-surface, transparent)}
+  }
   .chart-empty{line-height:1.65}
   @media (hover:hover) and (pointer:fine){button:not(:disabled):hover{filter:brightness(1.025)}}
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
@@ -635,7 +646,8 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
 
           {/* ── HOME ── */}
           {tab==='home'&&<div className="app-page" style={{background:T.bg,minHeight:'100vh'}}>
-            <div style={{padding:'52px 20px 0',background:`linear-gradient(160deg,${T.violet}08,${T.mint}05)`}}>
+            <div className="home-dashboard-grid">
+            <div className="home-hero" style={{padding:'38px 22px 0',background:`radial-gradient(ellipse at 12% 0%,${T.violet}20,transparent 44%),radial-gradient(ellipse at 92% 12%,${T.mint}15,transparent 38%)`}}>
               {/* Time + dark mode */}
               <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
                 <div style={{display:'flex',alignItems:'center',gap:8}}>
@@ -676,7 +688,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
               </div>
             </div>
             {/* Quick Log */}
-            <div style={{padding:'0 20px',marginBottom:20}}>
+            <div className="home-quicklog" style={{padding:'22px 20px 20px',marginBottom:20,background:T.card,border:`1px solid ${T.bdr}`,borderRadius:24,boxShadow:'0 14px 40px rgba(24,35,28,.045)'}}>
               <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
                 <div><div style={{fontSize:15,fontWeight:800,color:T.text}}>⚡ Quick Log</div><div style={{fontSize:10,color:T.muted,marginTop:1}}>Tap · Hold for custom amount</div></div>
                 <button onClick={()=>setModal({type:'editQL',item:{id:null,label:'',amount:30,category:'Food',emoji:'⭐'}})} style={{background:T.violetA,border:`1px solid ${T.violet}33`,borderRadius:14,padding:'6px 12px',fontSize:11,fontWeight:700,color:T.violet,cursor:'pointer'}}>✏️ Edit All</button>
@@ -694,7 +706,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
               </div>
             </div>
             {/* Recent */}
-            <div style={{padding:'0 20px'}}>
+            <div className="home-recent" style={{padding:'0 20px'}}>
               <div style={{fontSize:15,fontWeight:800,color:T.text,marginBottom:4}}>🕐 Recent</div>
               <div style={{fontSize:10,color:T.muted,marginBottom:12}}>Tap a row to reveal delete</div>
               {txnGroups.length===0&&<div style={{padding:'28px 16px',textAlign:'center',background:T.card,borderRadius:20,border:`1px dashed ${T.bdr}`,color:T.muted,fontSize:13}}><div style={{fontSize:30,marginBottom:6}}>🧾</div>No spends yet — tap a Quick Log tile or ＋ to log your first one</div>}
@@ -702,6 +714,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
                 <div style={{fontSize:10,fontWeight:700,color:T.muted,letterSpacing:2,marginBottom:8}}>{grp.toUpperCase()}</div>
                 {items.map(t=><TxnRow key={t.id} t={t} onDelete={id=>{deleteTxn(id);toast2('Transaction deleted');}} sym={sym} T={T}/>)}
               </div>)}
+            </div>
             </div>
           </div>}
 
