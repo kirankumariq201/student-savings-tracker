@@ -127,6 +127,12 @@ const CSS = `
     .home-quicklog>div:last-child{grid-template-columns:repeat(2,minmax(0,1fr))!important}
     .home-recent{grid-column:1 / -1;grid-row:3;padding:22px 24px!important;border:1px solid var(--app-accent, #8172D8)1A;border-radius:24px;background:var(--app-surface, transparent)}
   }
+  .savings-page-kicker{font-size:9px;font-weight:850;letter-spacing:2.1px;color:var(--app-accent,#8b79f6);margin-bottom:7px}
+  .signature-jar-card{position:relative;overflow:hidden;isolation:isolate;transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease}
+  .signature-jar-card:before{content:"";position:absolute;z-index:-1;pointer-events:none;width:190px;height:190px;right:-105px;top:-112px;border-radius:50%;background:radial-gradient(circle,rgba(137,119,242,.12),transparent 70%)}
+  .signature-jar-icon{flex:none;transition:transform .25s ease}
+  .signature-jar-card:focus-within .signature-jar-icon{transform:translateY(-2px) rotate(-2deg)}
+  @media (hover:hover) and (pointer:fine){.signature-jar-card:hover{transform:translateY(-3px);box-shadow:0 18px 42px rgba(20,24,38,.09)!important}.signature-jar-card:hover .signature-jar-icon{transform:translateY(-2px) rotate(-3deg)}}
   .chart-empty{line-height:1.65}
   @media (hover:hover) and (pointer:fine){button:not(:disabled):hover{filter:brightness(1.025)}}
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
@@ -721,7 +727,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
           {/* ── JARS ── */}
           {tab==='jars'&&<div className="app-page" style={{padding:'52px 20px 20px',background:T.bg,minHeight:'100vh'}}>
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:16}}>
-              <div><div style={{fontSize:22,fontWeight:800,color:T.text}}>🏦 Savings Jars</div><div style={{fontSize:13,color:T.muted,marginTop:2}}>{f(totalSaved,sym)} of {f(totalTarget,sym)} saved</div></div>
+              <div><div className="savings-page-kicker">YOUR GOALS, MADE TANGIBLE</div><div style={{fontSize:26,fontWeight:850,color:T.text,letterSpacing:'-1px'}}>Savings <span style={{color:T.violet}}>Jars</span></div><div style={{fontSize:13,color:T.muted,marginTop:5}}>{f(totalSaved,sym)} saved <span style={{opacity:.55}}>·</span> {f(totalTarget,sym)} target</div></div>
               {safe>0&&<button onClick={openSweep} style={{background:`linear-gradient(135deg,${T.mint},#00C98E)`,border:'none',borderRadius:20,padding:'9px 16px',fontSize:13,fontWeight:700,color:'#003D2E',cursor:'pointer'}}>💸 {f(safe,sym)}</button>}
             </div>
             {txns.filter(t=>t.type==='eodSweep'&&isToday(t.created_at||t.ts)&&t.jar_id).length>0&&<div style={{background:T.card,borderRadius:20,padding:14,marginBottom:14,border:`1px solid ${T.mint}44`}}><div style={{fontSize:13,fontWeight:800,color:T.text,marginBottom:8}}>↩️ Today’s sweeps · reversible until midnight</div>{txns.filter(t=>t.type==='eodSweep'&&isToday(t.created_at||t.ts)&&t.jar_id).map(t=><div key={t.id} style={{display:'flex',alignItems:'center',gap:8,padding:'7px 0',borderTop:`1px solid ${T.bdr}`}}><div style={{flex:1,fontSize:12,color:T.muted}}>{t.label} · {sym}{t.amount}</div><button onClick={()=>handleReverseSweep(t)} style={{background:T.coralA,border:`1px solid ${T.coral}44`,borderRadius:12,padding:'6px 10px',fontSize:11,fontWeight:700,color:T.coral,cursor:'pointer'}}>Undo sweep</button></div>)}</div>}
@@ -731,10 +737,10 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
             </div>
             {jars.length===0&&<div style={{padding:'28px 16px',textAlign:'center',background:T.card,borderRadius:20,border:`1px dashed ${T.bdr}`,color:T.muted,fontSize:13,marginBottom:14}}><div style={{fontSize:30,marginBottom:6}}>🏦</div>No jars yet — create your first savings goal below</div>}
             {jars.map(j=>{const bal=j.current_balance||0;const tgt=j.target_amount||1;const pct2=Math.min(100,Math.round((bal/tgt)*100));const done=pct2>=100;const daysLeft=Math.max(0,Math.ceil((new Date(j.target_date)-new Date())/864e5));const dailyNeed=daysLeft>0?Math.ceil((tgt-bal)/daysLeft):0;
-              return <div key={j.id} style={{background:T.card,borderRadius:24,padding:20,marginBottom:14,border:`2px solid ${done?j.color+'66':T.bdr}`,boxShadow:done?`0 4px 20px ${j.color}22`:'none'}}>
+              return <div key={j.id} className="signature-jar-card" style={{background:T.card,borderRadius:26,padding:22,marginBottom:16,border:`1px solid ${done?j.color+'77':T.bdr}`,boxShadow:done?`0 12px 34px ${j.color}20`:'0 12px 34px rgba(20,24,38,.045)'}}>
                 {done&&<div style={{background:j.color+'14',border:`1px solid ${j.color}33`,borderRadius:14,padding:'7px 14px',marginBottom:12,fontSize:13,fontWeight:700,color:j.color}}>🎉 Goal Reached! Congratulations!</div>}
                 <div style={{display:'flex',alignItems:'center',gap:12,marginBottom:16}}>
-                  <div style={{width:54,height:54,borderRadius:18,background:j.color+'18',border:`2px solid ${j.color}3A`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:28}}>{j.icon}</div>
+                  <div className="signature-jar-icon" style={{width:58,height:58,borderRadius:20,background:`linear-gradient(145deg,${j.color}2B,${j.color}0C)`,border:`1px solid ${j.color}55`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:29,boxShadow:`inset 0 1px rgba(255,255,255,.16),0 8px 22px ${j.color}16`}}>{j.icon}</div>
                   <div style={{flex:1}}><div style={{fontSize:17,fontWeight:800,color:T.text}}>{j.name}</div><div style={{fontSize:12,color:T.muted}}>{done?'🏆 Target reached!':daysLeft>0?`🗓 ${daysLeft} days left`:'⚠️ Past target'}</div></div>
                   <div style={{background:done?j.color:j.color+'18',border:`1px solid ${j.color}3A`,borderRadius:14,padding:'5px 12px',fontSize:16,fontWeight:900,color:done?'#fff':j.color}}>{pct2}%</div>
                 </div>
