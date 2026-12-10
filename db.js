@@ -41,6 +41,9 @@ export const insertJar = async (jar) =>
 export const updateJar = async (id, patch) =>
   must(await supabase.from('jars').update(patch).eq('id', id));
 
+export const deleteJar = async (id) =>
+  must(await supabase.from('jars').delete().eq('id', id));
+
 /* ── QUICK LOGS ── */
 export const getQuickLogs = async () =>
   must(await supabase.from('quick_logs').select('*').order('position')) ?? [];
