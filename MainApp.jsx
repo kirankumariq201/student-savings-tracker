@@ -355,12 +355,35 @@ function SweepModal({safe,jars,onSweep,onClose,T,sym}){
 /* ── MODAL: DEPOSIT ─────────────────────────────────────────── */
 function DepositModal({jar,onDeposit,onClose,T,sym}){
   const [amt,setAmt]=useState('');const val=parseFloat(amt)||0;
-  return <COverlay onClose={onClose}><div style={{background:T.card,width:'100%',maxWidth:360,borderRadius:28,padding:24,animation:'popIn .35s cubic-bezier(.34,1.56,.64,1)'}} onClick={e=>e.stopPropagation()}>
-    <div style={{textAlign:'center',marginBottom:18}}><div style={{fontSize:42}}>{jar.icon}</div><div style={{fontSize:20,fontWeight:800,color:T.text,marginTop:8}}>{jar.name}</div></div>
-    <input type="number" placeholder={sym+' Enter amount…'} value={amt} onChange={e=>setAmt(e.target.value)} style={{width:'100%',padding:'14px',background:jar.color+'0D',border:`2px solid ${jar.color}33`,borderRadius:16,fontSize:22,fontWeight:700,color:jar.color,textAlign:'center',outline:'none',boxSizing:'border-box',marginBottom:12}}/>
-    <div style={{display:'flex',gap:8,marginBottom:18}}>{[50,100,200,500].map(n=><button key={n} onClick={()=>setAmt(String(n))} style={{flex:1,padding:'9px 4px',background:jar.color+'0D',border:`1px solid ${jar.color}2A`,borderRadius:12,fontSize:13,fontWeight:700,color:jar.color,cursor:'pointer'}}>{sym}{n}</button>)}</div>
-    <button onClick={()=>{if(val>0){onDeposit(jar.id,val);onClose();}}} style={{width:'100%',padding:'14px',background:`linear-gradient(135deg,${jar.color},${jar.color}BB)`,border:'none',borderRadius:16,fontSize:16,fontWeight:700,color:'#fff',cursor:'pointer',marginBottom:8}}>+ Deposit {val>0?f(val,sym):`${sym}0`}</button>
-    <button onClick={onClose} style={{width:'100%',padding:'10px',background:'none',border:'none',fontSize:14,color:T.muted,cursor:'pointer'}}>Cancel</button>
+  return <COverlay onClose={onClose}><div style={{background:T.card,width:'100%',maxWidth:360,borderRadius:28,padding:24,animation:'popIn .35s cubic-bezier(.34,1.56,.64,1)',boxShadow:'0 28px 90px rgba(0,0,0,.28)'}} onClick={e=>e.stopPropagation()}>
+    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:18}}>
+      <div><div style={{fontSize:9,fontWeight:850,letterSpacing:2,color:T.violet,marginBottom:5}}>ADD TO YOUR FUTURE</div><div style={{fontSize:20,fontWeight:850,color:T.text,letterSpacing:'-.6px'}}>Add to {jar.name}</div></div>
+      <button onClick={onClose} aria-label="Close deposit dialog" style={{width:34,height:34,borderRadius:12,background:T.slate,border:`1px solid ${T.bdr}`,color:T.muted,fontSize:18,cursor:'pointer'}}>×</button>
+    </div>
+    <div style={{display:'flex',alignItems:'center',gap:16,padding:14,borderRadius:20,background:`linear-gradient(135deg,${jar.color}12,${jar.color}05)`,border:`1px solid ${jar.color}30`,marginBottom:16}}>
+      <div style={{width:58,height:68,borderRadius:'15px 15px 18px 18px',border:`2px solid ${jar.color}88`,background:T.card,position:'relative',overflow:'hidden',flexShrink:0,boxShadow:`inset 0 0 0 1px rgba(255,255,255,.06),0 8px 20px ${jar.color}18`}}>
+        <div style={{position:'absolute',left:7,right:7,bottom:7,height:`${Math.min(100,Math.max(0,Math.round(((jar.current_balance||0)/(jar.target_amount||1))*100)))}%`,maxHeight:'calc(100% - 14px)',borderRadius:9,background:`linear-gradient(180deg,${jar.color}99,${jar.color})`,transition:'height .45s cubic-bezier(.2,.8,.2,1)'}}/>
+        <div style={{position:'absolute',inset:0,display:'grid',placeItems:'center',fontSize:23,filter:'drop-shadow(0 2px 3px rgba(0,0,0,.22))'}}>{jar.icon}</div>
+      </div>
+      <div style={{flex:1,minWidth:0}}>
+        <div style={{fontSize:11,color:T.muted,fontWeight:650,marginBottom:4}}>CURRENTLY SAVED</div>
+        <div style={{fontSize:21,fontWeight:900,color:T.text,letterSpacing:'-.7px'}}>{f(jar.current_balance||0,sym)}</div>
+        <div style={{fontSize:11,color:T.muted,marginTop:3}}>of {f(jar.target_amount||0,sym)} goal</div>
+        <div style={{height:5,background:T.slate,borderRadius:8,overflow:'hidden',marginTop:9}}><div style={{height:'100%',width:`${Math.min(100,Math.max(0,((jar.current_balance||0)/(jar.target_amount||1))*100))}%`,background:jar.color,borderRadius:8,transition:'width .4s'}}/></div>
+      </div>
+    </div>
+    <label style={{display:'block',fontSize:10,fontWeight:800,letterSpacing:1,color:T.muted,marginBottom:7}} htmlFor="jar-deposit-amount">HOW MUCH WOULD YOU LIKE TO ADD?</label>
+    <div style={{position:'relative',marginBottom:12}}>
+      <span style={{position:'absolute',left:15,top:'50%',transform:'translateY(-50%)',fontSize:19,fontWeight:800,color:jar.color}}>{sym}</span>
+      <input id="jar-deposit-amount" type="number" min="0" step="0.01" inputMode="decimal" placeholder="0" value={amt} onChange={e=>setAmt(e.target.value)} autoFocus style={{width:'100%',padding:'15px 15px 15px 42px',background:T.inBg,border:`1.5px solid ${val>0?jar.color:T.bdr}`,borderRadius:15,fontSize:25,fontWeight:850,color:T.text,outline:'none',boxSizing:'border-box',transition:'border .2s'}}/>
+    </div>
+    <div style={{display:'flex',gap:8,marginBottom:14}}>{[50,100,200,500].map(n=><button key={n} onClick={()=>setAmt(String(n))} style={{flex:1,padding:'9px 3px',background:amt===String(n)?jar.color+'20':T.slate,border:`1px solid ${amt===String(n)?jar.color+'88':T.bdr}`,borderRadius:12,fontSize:12,fontWeight:800,color:amt===String(n)?jar.color:T.muted,cursor:'pointer'}}>+{sym}{n}</button>)}</div>
+    {val>0&&<div style={{padding:'10px 12px',borderRadius:13,background:T.mintA,border:`1px solid ${T.mint}33`,marginBottom:14,display:'flex',justifyContent:'space-between',alignItems:'center',gap:8}}>
+      <div><div style={{fontSize:9,fontWeight:800,letterSpacing:1,color:T.muted}}>AFTER THIS DEPOSIT</div><div style={{fontSize:15,fontWeight:850,color:T.text,marginTop:3}}>{f((jar.current_balance||0)+val,sym)} <span style={{fontSize:11,color:T.muted,fontWeight:600}}>saved</span></div></div>
+      <div style={{fontSize:17,fontWeight:900,color:T.mint}}>{Math.min(100,Math.round((((jar.current_balance||0)+val)/(jar.target_amount||1))*100))}%</div>
+    </div>}
+    <button disabled={!Number.isFinite(val)||val<=0} onClick={()=>{if(val>0){onDeposit(jar.id,val);onClose();}}} style={{width:'100%',padding:'15px',background:val>0?`linear-gradient(135deg,${jar.color},${jar.color}CC)`:T.slate,border:'none',borderRadius:16,fontSize:15,fontWeight:850,color:val>0?'#fff':T.muted,cursor:val>0?'pointer':'not-allowed',boxShadow:val>0?`0 10px 24px ${jar.color}35`:'none',transition:'all .2s',marginBottom:7}}>Add {val>0?f(val,sym):'money'} to jar</button>
+    <div style={{fontSize:10,color:T.muted,textAlign:'center'}}>Small steps make meaningful progress.</div>
   </div></COverlay>;
 }
 
