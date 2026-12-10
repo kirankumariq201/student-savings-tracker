@@ -145,6 +145,16 @@ const CSS = `
   @media (min-width:900px){.app-shell{max-width:1600px;margin:0 auto;display:flex;align-items:stretch}.desktop-nav{display:flex;flex-direction:column;position:fixed;top:0;bottom:0;width:248px;z-index:80;backdrop-filter:blur(22px)}.app-content{margin-left:248px;width:calc(100% - 248px);padding:0 34px 44px;overflow:visible}.app-page{max-width:1240px;margin:0 auto;min-height:100dvh;padding-left:30px!important;padding-right:30px!important}.mobile-nav{display:none!important}.app-fab{position:fixed!important;left:auto!important;right:34px!important;bottom:30px!important;transform:none!important}}
   @media (min-width:600px) and (max-width:899px){.app-shell{max-width:760px;margin:0 auto}.app-page{padding-left:26px!important;padding-right:26px!important}}
   @media (max-width:380px){.app-page{padding-left:14px!important;padding-right:14px!important}}
+  .transaction-item{min-width:0}
+  .transaction-item [role="button"]{min-width:0;user-select:none}
+  .transaction-item [role="button"]:focus-visible{outline:2px solid var(--app-accent,#8172D8);outline-offset:3px}
+  .transaction-item [role="button"]:active{transform:scale(.995)}
+  .mobile-nav{padding-bottom:max(12px,env(safe-area-inset-bottom))!important}
+  .app-content{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+  .app-page{scroll-margin-top:18px}
+  @media (max-width:480px){.signature-jar-card{padding:18px!important;border-radius:22px!important}.home-quicklog{border-radius:22px!important}.home-quicklog button{min-height:76px}.home-recent{padding:18px 14px!important}.transaction-item [role="button"]{gap:10px;padding:11px 10px!important}.transaction-item [role="button"]>div:first-child{width:40px!important;height:40px!important}}
+  @media (min-width:900px){.app-content{padding-left:34px;padding-right:34px}.app-page{padding-top:34px!important}.transaction-item [role="button"]:hover{transform:translateY(-1px)}}
+  @media (prefers-reduced-motion:reduce){.transaction-item [role="button"]{transition:none!important}}
   .chart-empty{min-height:190px;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--chart-muted);font-size:13px;padding:20px;box-sizing:border-box}
 `;
 const CC = ['#6C5CE7','#00F0A8','#FF6584','#FDCB6E','#A29BFE','#55EFC4','#fd79a8'];
@@ -194,7 +204,7 @@ function Gauge({safe,limit,sym,T}){
 function BottomNav({tab,setTab,T}){
   const items=[{id:'home',e:'🏠',l:'Home'},{id:'jars',e:'🏦',l:'Jars'},{id:'analytics',e:'📊',l:'Analytics'},{id:'profile',e:'👤',l:'Profile'}];
   return <div className="mobile-nav" style={{position:'fixed',bottom:0,left:'50%',transform:'translateX(-50%)',width:'100%',maxWidth:430,background:T.card+'F5',borderTop:`1px solid ${T.bdr}`,display:'flex',padding:'8px 0 20px',zIndex:100,backdropFilter:'blur(16px)'}}>
-    {items.map(it=><button key={it.id} onClick={()=>setTab(it.id)} style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',gap:2,background:'none',border:'none',cursor:'pointer',padding:'4px 0',opacity:tab===it.id?1:.38,transition:'opacity .2s'}}>
+    {items.map(it=><button key={it.id} onClick={()=>setTab(it.id)} aria-current={tab===it.id?"page":undefined} style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',gap:2,background:'none',border:'none',cursor:'pointer',padding:'4px 0',opacity:tab===it.id?1:.38,transition:'opacity .2s'}}>
       <span style={{fontSize:22}}>{it.e}</span>
       <span style={{fontSize:10,fontWeight:700,color:tab===it.id?T.violet:T.muted}}>{it.l}</span>
     </button>)}
@@ -210,7 +220,7 @@ function DesktopNav({tab,setTab,T}){
     </div>
     <div style={{padding:'0 15px',display:'grid',gap:6}}>
       <div style={{padding:'0 12px 10px',fontSize:9,fontWeight:800,letterSpacing:1.8,color:T.muted}}>WORKSPACE</div>
-      {items.map(item=><button key={item.id} onClick={()=>setTab(item.id)} style={{display:'flex',alignItems:'center',gap:13,padding:'13px 14px',border:0,borderRadius:12,textAlign:'left',background:tab===item.id?T.violetA:'transparent',color:tab===item.id?T.violet:T.muted,fontSize:13,fontWeight:tab===item.id?800:650,cursor:'pointer',letterSpacing:'.1px',boxShadow:tab===item.id?'inset 2px 0 0 '+T.violet:'none'}}>
+      {items.map(item=><button key={item.id} onClick={()=>setTab(item.id)} aria-current={tab===item.id?"page":undefined} style={{display:'flex',alignItems:'center',gap:13,padding:'13px 14px',border:0,borderRadius:12,textAlign:'left',background:tab===item.id?T.violetA:'transparent',color:tab===item.id?T.violet:T.muted,fontSize:13,fontWeight:tab===item.id?800:650,cursor:'pointer',letterSpacing:'.1px',boxShadow:tab===item.id?'inset 2px 0 0 '+T.violet:'none'}}>
         <span style={{width:22,textAlign:'center',fontSize:20,lineHeight:1}}>{item.e}</span>{item.l}
       </button>)}
     </div>
@@ -224,18 +234,20 @@ function DesktopNav({tab,setTab,T}){
 function TxnRow({t,onDelete,sym,T}){
   const [show,setShow]=useState(false);
   const cfg=CAT[t.category||t.cat]||CAT.Other;
-  return <div style={{marginBottom:7}}>
-    <div onClick={()=>setShow(s=>!s)} style={{display:'flex',alignItems:'center',gap:12,padding:'12px 14px',background:T.card,borderRadius:20,border:`1px solid ${show?T.coral+'44':T.bdr}`,cursor:'pointer',transition:'border .2s'}}>
-      <div style={{width:42,height:42,borderRadius:15,background:cfg.a,display:'flex',alignItems:'center',justifyContent:'center',fontSize:20,flexShrink:0}}>{cfg.e}</div>
+  const toggle=()=>setShow(s=>!s);
+  return <div className="transaction-item" style={{marginBottom:8}}>
+    <div role="button" tabIndex={0} aria-expanded={show} aria-label={`${t.label}, ${t.category||t.cat}, ${t.type==='expense'?'expense':'income'} of ${sym}${t.amount||t.amt}. Toggle transaction actions.`} onClick={toggle} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle();}}} style={{display:'flex',alignItems:'center',gap:12,padding:'13px 14px',background:T.card,borderRadius:18,border:`1px solid ${show?T.coral+'55':T.bdr}`,cursor:'pointer',transition:'border .2s,background .2s,transform .2s',outlineOffset:3}}>
+      <div style={{width:44,height:44,borderRadius:15,background:cfg.a,display:'flex',alignItems:'center',justifyContent:'center',fontSize:20,flexShrink:0}}>{cfg.e}</div>
       <div style={{flex:1,minWidth:0}}>
-        <div style={{fontSize:14,fontWeight:600,color:T.text,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{t.label}</div>
-        <div style={{fontSize:11,color:T.muted}}>{t.category||t.cat} · {hm(t.created_at||t.ts)}</div>
+        <div style={{fontSize:14,fontWeight:700,color:T.text,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{t.label}</div>
+        <div style={{fontSize:11,color:T.muted,marginTop:3}}>{t.category||t.cat} · {hm(t.created_at||t.ts)}</div>
       </div>
-      <div style={{fontSize:14,fontWeight:800,flexShrink:0,color:t.type==='expense'?T.coral:T.mint}}>{t.type==='expense'?'-':'+'}{sym}{t.amount||t.amt}</div>
+      <div style={{fontSize:14,fontWeight:850,flexShrink:0,color:t.type==='expense'?T.coral:T.mint,fontVariantNumeric:'tabular-nums'}}>{t.type==='expense'?'-':'+'}{sym}{t.amount||t.amt}</div>
+      <div aria-hidden="true" style={{fontSize:12,color:T.muted,marginLeft:1,transform:show?'rotate(180deg)':'none',transition:'transform .2s'}}>⌄</div>
     </div>
     {show&&<div style={{animation:'slideReveal .2s ease',overflow:'hidden'}}>
-      <button onClick={()=>onDelete(t.id)} style={{width:'100%',padding:'8px 14px',marginTop:4,background:T.coral+'14',border:`1px solid ${T.coral}33`,borderRadius:14,fontSize:13,fontWeight:700,color:T.coral,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',gap:6}}>
-        🗑️ Delete this transaction
+      <button onClick={()=>onDelete(t.id)} style={{width:'100%',padding:'10px 14px',marginTop:6,background:T.coralA,border:`1px solid ${T.coral}33`,borderRadius:13,fontSize:12,fontWeight:750,color:T.coral,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',gap:6}}>
+        <span aria-hidden="true">⌫</span> Delete transaction
       </button>
     </div>}
   </div>;
