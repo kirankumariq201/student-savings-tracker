@@ -440,6 +440,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
   const [tapped,  setTapped ] = useState(null);
   const [confetti,setConfetti]= useState(null);
   const [toast,   setToast  ] = useState(null);
+  const [showAllBadges, setShowAllBadges] = useState(false);
 
   useEffect(() => {
     const media = window.matchMedia?.('(prefers-color-scheme: dark)');
@@ -769,13 +770,14 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
             </div>
             <div style={{fontSize:15,fontWeight:800,color:T.text,marginBottom:12}}>🏅 Achievements</div>
             <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:10,marginBottom:20}}>
-              {mergedBadges.map(b=><button key={b.id} onClick={()=>setModal({type:'badge',badge:{badge_id:b.id,progress:b.progress,earned_at:b.earned?new Date().toISOString():null}})} style={{background:b.earned?T.card:T.slate,borderRadius:20,padding:'14px 8px',textAlign:'center',border:`1.5px solid ${b.earned?T.violet+'2A':T.bdr}`,opacity:b.earned?1:.58,boxShadow:b.earned?`0 3px 14px ${T.violet}12`:'none',cursor:'pointer',position:'relative'}}>
+              {(showAllBadges?mergedBadges:mergedBadges.slice(0,3)).map(b=><button key={b.id} onClick={()=>setModal({type:'badge',badge:{badge_id:b.id,progress:b.progress,earned_at:b.earned?new Date().toISOString():null}})} style={{background:b.earned?T.card:T.slate,borderRadius:20,padding:'14px 8px',textAlign:'center',border:`1.5px solid ${b.earned?T.violet+'2A':T.bdr}`,opacity:b.earned?1:.58,boxShadow:b.earned?`0 3px 14px ${T.violet}12`:'none',cursor:'pointer',position:'relative'}}>
                 <div style={{fontSize:28,marginBottom:5,filter:b.earned?'none':'grayscale(.6)'}}>{b.e}</div>
                 <div style={{fontSize:10,fontWeight:700,color:b.earned?T.text:T.muted,lineHeight:1.3,marginBottom:b.earned?0:6}}>{b.name}</div>
                 {!b.earned&&<div style={{height:4,background:T.bdr,borderRadius:4,overflow:'hidden'}}><div style={{height:'100%',width:`${Math.round((b.progress/(b.goal||1))*100)}%`,background:T.violet,borderRadius:4}}/></div>}
                 {b.earned&&<div style={{position:'absolute',top:6,right:6,width:16,height:16,borderRadius:'50%',background:T.mint,display:'flex',alignItems:'center',justifyContent:'center',fontSize:9,color:'#003D2E',fontWeight:800}}>✓</div>}
               </button>)}
             </div>
+            {mergedBadges.length>3&&<button onClick={()=>setShowAllBadges(v=>!v)} style={{width:'100%',marginTop:-8,marginBottom:20,padding:'11px 14px',borderRadius:14,border:`1px solid ${T.violet}44`,background:T.violetA,color:T.violet,fontSize:13,fontWeight:800,cursor:'pointer'}}>{showAllBadges?'Show less':`View all ${mergedBadges.length} achievements ↓`}</button>}
             <div style={{fontSize:15,fontWeight:800,color:T.text,marginBottom:12}}>⚙️ Preferences</div>
             <div style={{background:T.card,borderRadius:18,padding:16,marginBottom:10,border:`1px solid ${T.bdr}`}}><div style={{fontSize:11,fontWeight:800,color:T.muted,marginBottom:10}}>APPEARANCE</div><div style={{display:'flex',gap:7}}>{[{id:'light',label:'☀️ Light'},{id:'dark',label:'🌙 Dark'},{id:'system',label:'🖥 System'}].map(opt=><button key={opt.id} onClick={()=>setThemePreference(opt.id)} style={{flex:1,padding:'10px 5px',background:themePreference===opt.id?T.violet:T.slate,color:themePreference===opt.id?'#fff':T.muted,border:`1.5px solid ${themePreference===opt.id?T.violet:T.bdr}`,borderRadius:13,fontSize:11,fontWeight:700,cursor:'pointer'}}>{opt.label}</button>)}</div><div style={{fontSize:11,color:T.muted,marginTop:8}}>System follows your device appearance setting.</div></div>
             <SettingRow label="Daily Budget Limit" field="daily_limit" type="number" value={dailyLimit} prefix={sym} T={T} onChange={handleSettingChange}/>
