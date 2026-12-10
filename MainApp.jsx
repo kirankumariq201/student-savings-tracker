@@ -179,8 +179,22 @@ function BottomNav({tab,setTab,T}){
 }
 
 function DesktopNav({tab,setTab,T}){
-  const items=[{id:'home',e:'🏠',l:'Overview'},{id:'jars',e:'🏦',l:'Savings jars'},{id:'analytics',e:'📊',l:'Analytics'},{id:'profile',e:'👤',l:'Profile'}];
-  return <aside className="desktop-nav" style={{background:T.card,borderRight:`1px solid ${T.bdr}`}}><div style={{padding:'28px 20px 24px',fontSize:19,fontWeight:900,color:T.violet}}>💰 Student Saver</div><div style={{padding:'0 12px',display:'grid',gap:7}}>{items.map(item=><button key={item.id} onClick={()=>setTab(item.id)} style={{display:'flex',alignItems:'center',gap:12,padding:'13px 14px',border:0,borderRadius:13,textAlign:'left',background:tab===item.id?T.violetA:'transparent',color:tab===item.id?T.violet:T.muted,fontSize:14,fontWeight:tab===item.id?800:600,cursor:'pointer'}}><span style={{fontSize:19}}>{item.e}</span>{item.l}</button>)}</div><div style={{marginTop:'auto',padding:20,fontSize:11,color:T.muted,lineHeight:1.6}}>Your money, clearly organised.<br/>Changes sync to your account.</div></aside>;
+  const items=[{id:'home',e:'◫',l:'Overview'},{id:'jars',e:'◈',l:'Savings goals'},{id:'analytics',e:'⌁',l:'Insights'},{id:'profile',e:'◎',l:'Profile'}];
+  return <aside className="desktop-nav" style={{background:T.card,borderRight:`1px solid ${T.bdr}`,boxShadow:'8px 0 36px rgba(20,35,27,.025)'}}>
+    <div style={{padding:'30px 25px 34px',display:'flex',alignItems:'center',gap:12}}>
+      <div style={{width:38,height:38,borderRadius:13,display:'grid',placeItems:'center',background:T.violetA,color:T.violet,fontSize:20,fontWeight:800}}>S</div>
+      <div><div style={{fontSize:16,fontWeight:850,letterSpacing:'-.5px',color:T.text}}>Student Saver</div><div style={{fontSize:10,fontWeight:650,letterSpacing:1.5,color:T.muted,marginTop:3}}>MONEY, IN FOCUS</div></div>
+    </div>
+    <div style={{padding:'0 15px',display:'grid',gap:6}}>
+      <div style={{padding:'0 12px 10px',fontSize:9,fontWeight:800,letterSpacing:1.8,color:T.muted}}>WORKSPACE</div>
+      {items.map(item=><button key={item.id} onClick={()=>setTab(item.id)} style={{display:'flex',alignItems:'center',gap:13,padding:'13px 14px',border:0,borderRadius:12,textAlign:'left',background:tab===item.id?T.violetA:'transparent',color:tab===item.id?T.violet:T.muted,fontSize:13,fontWeight:tab===item.id?800:650,cursor:'pointer',letterSpacing:'.1px',boxShadow:tab===item.id?'inset 2px 0 0 '+T.violet:'none'}}>
+        <span style={{width:22,textAlign:'center',fontSize:20,lineHeight:1}}>{item.e}</span>{item.l}
+      </button>)}
+    </div>
+    <div style={{marginTop:'auto',padding:'18px 22px 24px'}}>
+      <div style={{borderTop:`1px solid ${T.bdr}`,paddingTop:17,fontSize:10,color:T.muted,lineHeight:1.8}}>A clearer relationship with money.<br/><span style={{color:T.violet,fontWeight:750}}>Your progress, at a glance.</span></div>
+    </div>
+  </aside>;
 }
 
 /* ── TXN ROW ────────────────────────────────────────────────── */
@@ -615,7 +629,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
   return <>
     <style>{CSS}</style>
     <div style={{background:T.bg,minHeight:'100dvh',display:'flex',flexDirection:'column',alignItems:'center'}}>
-      <div className="app-shell" style={{'--app-bg':T.bg,width:'100%',minHeight:'100dvh',position:'relative',background:T.bg}}>
+      <div className="app-shell" style={{'--app-bg':T.bg,'--app-accent':T.violet,width:'100%',minHeight:'100dvh',position:'relative',background:T.bg}}>
         <DesktopNav tab={tab} setTab={setTab} T={T}/>
         <div className="app-content">
 
