@@ -590,8 +590,6 @@ export default function MainApp({ onSignOut, userEmail, userAvatar, accountCreat
     }
     return {streak:n,zeroDay:zero};
   },[txns,dailyLimit]);
-  const availableBudget = Math.max(0, dailyLimit + todayIncome + rolloverBalance);
-  const safe = Math.max(0, availableBudget - todaySpend);
   const totalSaved = useMemo(() => jars.reduce((s,j) => s+(j.current_balance||0), 0), [jars]);
   const totalTarget= useMemo(() => jars.reduce((s,j) => s+(j.target_amount||0), 0), [jars]);
   const vaultPct   = useMemo(() => totalTarget>0 ? (totalSaved/totalTarget)*100 : 0, [totalSaved,totalTarget]);
