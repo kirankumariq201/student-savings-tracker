@@ -528,6 +528,22 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
   const [confetti,setConfetti]= useState(null);
   const [toast,   setToast  ] = useState(null);
   const [showAllBadges, setShowAllBadges] = useState(false);
+  const [localDayKey, setLocalDayKey] = useState(() => dateKey(new Date()));
+
+  // Refresh the budget boundary at local midnight, and when a sleeping tab wakes.
+  useEffect(() => {
+    const refreshDay = () => setLocalDayKey(dateKey(new Date()));
+    const now = new Date();
+    const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const timer = setTimeout(refreshDay, Math.max(250, nextMidnight.getTime() - now.getTime() + 250));
+    window.addEventListener('focus', refreshDay);
+    document.addEventListener('visibilitychange', refreshDay);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('focus', refreshDay);
+      document.removeEventListener('visibilitychange', refreshDay);
+    };
+  }, [localDayKey]);
 
   useEffect(() => {
     const media = window.matchMedia?.('(prefers-color-scheme: dark)');
@@ -543,10 +559,32 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
   const sym = settings?.currency ?? '₹';
 
   /* ── computed ── */
-  const todayTxns  = useMemo(() => txns.filter(t => isToday(t.created_at||t.ts) && (t.type==='expense'||t.type==='eodSweep')), [txns]);
+  const todayTxns  = useMemo(() => txns.filter(t => dateKey(t.created_at||t.ts)===localDayKey && (t.type==='expense'||t.type==='eodSweep')), [txns,localDayKey]);
   const todaySpend = useMemo(() => todayTxns.reduce((s,t) => s+(t.amount||t.amt||0), 0), [todayTxns]);
-  const todayIncome= useMemo(() => txns.filter(t => isToday(t.created_at||t.ts) && t.type==='income').reduce((s,t) => s+(t.amount||t.amt||0), 0), [txns]);
+  const todayIncome= useMemo(() => txns.filter(t => dateKey(t.created_at||t.ts)===localDayKey && t.type==='income').reduce((s,t) => s+(t.amount||t.amt||0), 0), [txns,localDayKey]);
   const dailyLimit = settings?.daily_limit ?? 500;
+  // Carry forward each completed day's unused allowance. Income adds to the
+  // same running balance; expenses and EOD sweeps consume it.
+  const rolloverBalance = useMemo(() => {
+    const firstTxn = txns.reduce((earliest,t) => {
+      const d = validDate(t.created_at||t.ts);
+      return d && (!earliest || d < earliest) ? d : earliest;
+    }, null);
+    const created = validDate(settings?.created_at) || firstTxn || new Date();
+    const startKey = dateKey(created);
+    const today = new Date();
+    const todayStart = Date.UTC(today.getFullYear(),today.getMonth(),today.getDate());
+    const start = new Date(created);
+    const startDay = Date.UTC(start.getFullYear(),start.getMonth(),start.getDate());
+    const completedDays = Math.max(0,Math.round((todayStart-startDay)/86400000));
+    const previous = txns.filter(t => {
+      const key=dateKey(t.created_at||t.ts);
+      return key && key>=startKey && key<localDayKey;
+    });
+    const income = previous.filter(t=>t.type==='income').reduce((sum,t)=>sum+Number(t.amount||t.amt||0),0);
+    const outflow = previous.filter(t=>t.type==='expense'||t.type==='eodSweep').reduce((sum,t)=>sum+Number(t.amount||t.amt||0),0);
+    return completedDays*dailyLimit + income - outflow;
+  },[txns,settings?.created_at,dailyLimit,localDayKey]);
   const { streak, zeroDay } = useMemo(()=>{
     const ex = txns.filter(t=>t.type==='expense');
     if(!ex.length) return {streak:0,zeroDay:false};
@@ -564,7 +602,8 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
     }
     return {streak:n,zeroDay:zero};
   },[txns,dailyLimit]);
-  const safe       = Math.max(0, dailyLimit + todayIncome - todaySpend);
+  const availableBudget = Math.max(0, dailyLimit + todayIncome + rolloverBalance);
+  const safe = Math.max(0, availableBudget - todaySpend);
   const totalSaved = useMemo(() => jars.reduce((s,j) => s+(j.current_balance||0), 0), [jars]);
   const totalTarget= useMemo(() => jars.reduce((s,j) => s+(j.target_amount||0), 0), [jars]);
   const vaultPct   = useMemo(() => totalTarget>0 ? (totalSaved/totalTarget)*100 : 0, [totalSaved,totalTarget]);
@@ -679,7 +718,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
   const handleSettingChange = (field, value) => { updateSettings({[field]:value}); toast2('Setting updated!'); };
 
   /* ── RENDER TABS ── */
-  const pct = dailyLimit>0?Math.round((safe/dailyLimit)*100):0;
+  const pct = availableBudget>0?Math.round((safe/availableBudget)*100):0;
   const emoji = spendEmoji(pct);
   const msg   = spendMsg(pct);
   const lpTimerRef = useRef(null);
@@ -725,7 +764,11 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
                   </div>
                   <div style={{background:T.violetA,borderRadius:12,padding:'4px 10px',fontSize:13,fontWeight:800,color:T.violet}}>{pct}%</div>
                 </div>
-                <Gauge safe={safe} limit={dailyLimit} sym={sym} T={T}/>
+                <Gauge safe={safe} limit={availableBudget} sym={sym} T={T}/>
+                <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,padding:'9px 12px',marginTop:2,marginBottom:8,borderRadius:13,background:rolloverBalance>0?T.mintA:rolloverBalance<0?T.amberA:T.slate,border:`1px solid ${rolloverBalance>0?T.mint+'30':rolloverBalance<0?T.amber+'30':T.bdr}`}}>
+                  <span style={{fontSize:11,fontWeight:650,color:T.muted}}>{rolloverBalance>0?'Carried forward from previous days':rolloverBalance<0?'Previous-day overspend adjustment':'Previous-day balance'}</span>
+                  <span style={{fontSize:12,fontWeight:850,color:rolloverBalance>0?T.mint:rolloverBalance<0?T.amber:T.muted,fontVariantNumeric:'tabular-nums'}}>{rolloverBalance>0?'+':rolloverBalance<0?'−':''}{f(Math.abs(rolloverBalance),sym)}</span>
+                </div>
                 {forecast&&<div style={{marginTop:12,padding:'8px 14px',background:forecast.isGood?T.mintA:T.amberA,borderRadius:14,border:`1px solid ${forecast.isGood?T.mint+'33':T.amber+'33'}`,fontSize:12,fontWeight:600,color:forecast.isGood?'#007A5E':'#A36A00'}}>📈 {forecast.text}</div>}
                 <div style={{display:'flex',gap:10,marginTop:14}}>
                   <Pill label="Spent Today" value={f(todaySpend,sym)} color={T.coral} T={T}/>
