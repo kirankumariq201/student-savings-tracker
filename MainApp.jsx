@@ -765,7 +765,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
                   <div style={{background:T.violetA,borderRadius:12,padding:'4px 10px',fontSize:13,fontWeight:800,color:T.violet}}>{pct}%</div>
                 </div>
                 <Gauge safe={safe} limit={availableBudget} sym={sym} T={T}/>
-                <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,padding:'9px 12px',marginTop:2,marginBottom:8,borderRadius:13,background:rolloverBalance>0?T.mintA:rolloverBalance<0?T.amberA:T.slate,border:`1px solid ${rolloverBalance>0?T.mint+'30':rolloverBalance<0?T.amber+'30':T.bdr}'}}>
+                <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,padding:'9px 12px',marginTop:2,marginBottom:8,borderRadius:13,background:rolloverBalance>0?T.mintA:rolloverBalance<0?T.amberA:T.slate,border:`1px solid ${rolloverBalance>0?T.mint+'30':rolloverBalance<0?T.amber+'30':T.bdr}`}}>
                   <span style={{fontSize:11,fontWeight:650,color:T.muted}}>{rolloverBalance>0?'Carried forward from previous days':rolloverBalance<0?'Previous-day overspend adjustment':'Previous-day balance'}</span>
                   <span style={{fontSize:12,fontWeight:850,color:rolloverBalance>0?T.mint:rolloverBalance<0?T.amber:T.muted,fontVariantNumeric:'tabular-nums'}}>{rolloverBalance>0?'+':rolloverBalance<0?'−':''}{f(Math.abs(rolloverBalance),sym)}</span>
                 </div>
