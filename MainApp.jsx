@@ -6,6 +6,8 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, Cell, PieChart, Pie, ResponsiveContainer } from 'recharts';
 import { useStore } from './useStore.js';
+import { calculateDailyBudget } from './dailyBudget.js';
+import { buildPeriodAnalytics } from './analytics.js';
 
 /* ── THEME ─────────────────────────────────────────────────── */
 const makeT = dark => ({
@@ -510,7 +512,7 @@ function ProfileEditModal({settings,onSave,onClose,T}){
 /* ══════════════════════════════════════════════════════════════
    MAIN APP COMPONENT
 ══════════════════════════════════════════════════════════════ */
-export default function MainApp({ onSignOut, userEmail, userAvatar }) {
+export default function MainApp({ onSignOut, userEmail, userAvatar, accountCreatedAt }) {
   /* ── store ── */
   const { txns, jars, quickLogs, settings,
           addTxn, deleteTxn, addJar, deleteJar, updateJarBalance,
@@ -559,32 +561,19 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
   const sym = settings?.currency ?? '₹';
 
   /* ── computed ── */
-  const todayTxns  = useMemo(() => txns.filter(t => dateKey(t.created_at||t.ts)===localDayKey && (t.type==='expense'||t.type==='eodSweep')), [txns,localDayKey]);
-  const todaySpend = useMemo(() => todayTxns.reduce((s,t) => s+(t.amount||t.amt||0), 0), [todayTxns]);
-  const todayIncome= useMemo(() => txns.filter(t => dateKey(t.created_at||t.ts)===localDayKey && t.type==='income').reduce((s,t) => s+(t.amount||t.amt||0), 0), [txns,localDayKey]);
   const dailyLimit = settings?.daily_limit ?? 500;
-  // Carry forward each completed day's unused allowance. Income adds to the
-  // same running balance; expenses and EOD sweeps consume it.
-  const rolloverBalance = useMemo(() => {
-    const firstTxn = txns.reduce((earliest,t) => {
-      const d = validDate(t.created_at||t.ts);
-      return d && (!earliest || d < earliest) ? d : earliest;
-    }, null);
-    const created = validDate(settings?.created_at) || firstTxn || new Date();
-    const startKey = dateKey(created);
-    const today = new Date();
-    const todayStart = Date.UTC(today.getFullYear(),today.getMonth(),today.getDate());
-    const start = new Date(created);
-    const startDay = Date.UTC(start.getFullYear(),start.getMonth(),start.getDate());
-    const completedDays = Math.max(0,Math.round((todayStart-startDay)/86400000));
-    const previous = txns.filter(t => {
-      const key=dateKey(t.created_at||t.ts);
-      return key && key>=startKey && key<localDayKey;
-    });
-    const income = previous.filter(t=>t.type==='income').reduce((sum,t)=>sum+Number(t.amount||t.amt||0),0);
-    const outflow = previous.filter(t=>t.type==='expense'||t.type==='eodSweep').reduce((sum,t)=>sum+Number(t.amount||t.amt||0),0);
-    return completedDays*dailyLimit + income - outflow;
-  },[txns,settings?.created_at,dailyLimit,localDayKey]);
+  const budget = useMemo(() => calculateDailyBudget({
+    transactions: txns,
+    dailyLimit,
+    accountCreatedAt,
+    settingsCreatedAt: settings?.created_at,
+    now: new Date(),
+  }), [txns,dailyLimit,accountCreatedAt,settings?.created_at,localDayKey]);
+  const todaySpend = budget.todaySpend;
+  const todayIncome = budget.todayIncome;
+  const rolloverBalance = budget.rolloverBalance;
+  const availableBudget = budget.availableBudget;
+  const safe = budget.remaining;
   const { streak, zeroDay } = useMemo(()=>{
     const ex = txns.filter(t=>t.type==='expense');
     if(!ex.length) return {streak:0,zeroDay:false};
@@ -602,16 +591,16 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
     }
     return {streak:n,zeroDay:zero};
   },[txns,dailyLimit]);
-  const availableBudget = Math.max(0, dailyLimit + todayIncome + rolloverBalance);
-  const safe = Math.max(0, availableBudget - todaySpend);
   const totalSaved = useMemo(() => jars.reduce((s,j) => s+(j.current_balance||0), 0), [jars]);
   const totalTarget= useMemo(() => jars.reduce((s,j) => s+(j.target_amount||0), 0), [jars]);
   const vaultPct   = useMemo(() => totalTarget>0 ? (totalSaved/totalTarget)*100 : 0, [totalSaved,totalTarget]);
 
   const expenseTxns=useMemo(()=>txns.filter(t=>t.type==='expense'),[txns]);
-  const catTotals=useMemo(()=>{const totals=new Map();expenseTxns.forEach(t=>{const category=t.category||t.cat||'Other';const amount=Number(t.amount??t.amt??0);if(Number.isFinite(amount)&&amount>0)totals.set(category,(totals.get(category)||0)+amount);});return Array.from(totals,([name,value])=>({name,value})).sort((a,b)=>b.value-a.value);},[expenseTxns]);
-  const barData=useMemo(()=>{const today=new Date(),daily=new Map();expenseTxns.forEach(t=>{const key=dateKey(t.created_at||t.ts||t.date);if(!key)return;const amount=Number(t.amount??t.amt??0);if(Number.isFinite(amount)&&amount>0)daily.set(key,(daily.get(key)||0)+amount);});return Array.from({length:aRange},(_,i)=>{const dt=new Date(today.getFullYear(),today.getMonth(),today.getDate()-(aRange-1-i));const key=dateKey(dt),isToday=i===aRange-1;return {name:aRange===7?(isToday?'Today':dt.toLocaleDateString('en-IN',{weekday:'short'})):dt.toLocaleDateString('en-IN',{day:'numeric',month:'short'}),spend:daily.get(key)||0,isToday};});},[expenseTxns,aRange]);
-  const analyticsTotal=useMemo(()=>barData.reduce((sum,item)=>sum+item.spend,0),[barData]);
+  // One shared date-filtered dataset drives every analytics visualization and KPI.
+  const periodAnalytics=useMemo(()=>buildPeriodAnalytics(expenseTxns,aRange,new Date()),[expenseTxns,aRange,localDayKey]);
+  const catTotals=periodAnalytics.catTotals;
+  const barData=periodAnalytics.barData;
+  const analyticsTotal=periodAnalytics.total;
   const txnGroups = useMemo(()=>{
     const g={};txns.slice(0,40).forEach(t=>{const l=dayLabel(t.created_at||t.ts);(g[l]=g[l]||[]).push(t);});
     return Object.entries(g);
@@ -856,12 +845,12 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
               <div style={{padding:'18px 20px',borderRadius:22,background:T.card,border:`1px solid ${T.bdr}`}}><div style={{fontSize:10,fontWeight:850,letterSpacing:1.4,color:T.muted}}>CATEGORIES USED</div><div style={{fontSize:27,fontWeight:900,color:T.text,marginTop:8}}>{catTotals.length}</div><div style={{fontSize:11,color:T.muted,marginTop:5}}>Where your money went</div></div>
               <div style={{padding:'18px 20px',borderRadius:22,background:T.card,border:`1px solid ${T.bdr}`}}><div style={{fontSize:10,fontWeight:850,letterSpacing:1.4,color:T.muted}}>DAILY AVERAGE</div><div style={{fontSize:27,fontWeight:900,color:T.text,marginTop:8}}>{f(analyticsTotal/Math.max(1,aRange),sym)}</div><div style={{fontSize:11,color:T.muted,marginTop:5}}>Average per calendar day</div></div>
             </div>
-            <div style={{fontSize:12,color:T.muted,marginBottom:10}}>Choose a time window · figures update with your transactions</div><div style={{display:'flex',gap:7,marginBottom:18}}>{[7,30,90].map(days=><button key={days} onClick={()=>setARange(days)} style={{flex:1,padding:'9px 8px',borderRadius:12,border:`1px solid ${aRange===days?T.violet:T.bdr}`,background:aRange===days?T.violetA:T.card,color:aRange===days?T.violet:T.muted,fontSize:12,fontWeight:800,cursor:'pointer'}}>{days} days</button>)}</div>
+            <div style={{fontSize:12,color:T.muted,marginBottom:10}}>Choose a time window · figures update with your transactions</div><div style={{display:'flex',gap:7,marginBottom:18}}>{[7,30,90].map(days=><button key={days} type="button" aria-pressed={aRange===days} onClick={()=>setARange(days)} style={{flex:1,minHeight:42,padding:'9px 8px',borderRadius:12,border:`1px solid ${aRange===days?T.violet:T.bdr}`,background:aRange===days?T.violetA:T.card,color:aRange===days?T.violet:T.muted,fontSize:12,fontWeight:800,cursor:'pointer',transition:'background .18s,border-color .18s,color .18s'}}>{days} days</button>)}</div>
             <div style={{display:'flex',background:T.slate,borderRadius:18,padding:4,marginBottom:20}}>
               {[{id:'bar',l:'📊 Bar'},{id:'donut',l:'🍩 Donut'},{id:'funnel',l:'🔻 Funnel'}].map(v=><button key={v.id} onClick={()=>setAView(v.id)} style={{flex:1,padding:'9px 4px',border:'none',borderRadius:14,background:aView===v.id?T.card:'none',fontSize:12,fontWeight:700,color:aView===v.id?T.violet:T.muted,cursor:'pointer',transition:'all .25s',boxShadow:aView===v.id?'0 2px 8px rgba(108,92,231,.12)':'none'}}>{v.l}</button>)}
             </div>
             <div style={{background:T.card,borderRadius:26,padding:'22px 18px',marginBottom:22,border:`1px solid ${T.bdr}`,boxShadow:'0 14px 38px rgba(12,18,32,.045)'}}>
-              {aView==='bar'&&<><div style={{fontSize:13,fontWeight:700,color:T.text,marginBottom:12,paddingLeft:8}}>Daily spending — last 7 days</div>
+              {aView==='bar'&&<><div style={{fontSize:13,fontWeight:700,color:T.text,marginBottom:12,paddingLeft:8}}>Daily spending — last {aRange} days</div>
                 {analyticsTotal===0?<div className="chart-empty" style={{'--chart-muted':T.muted}}>No expense records in this period yet. Add an expense and the chart will update automatically.</div>:<ResponsiveContainer width="100%" height={220}><BarChart data={barData} barSize={aRange===7?28:12} margin={{top:4,right:12,bottom:0,left:0}}>
                   <XAxis dataKey="name" tick={{fontSize:10,fill:T.muted}} axisLine={false} tickLine={false}/>
                   <YAxis tick={{fontSize:9,fill:T.muted}} axisLine={false} tickLine={false} tickFormatter={v=>`${sym}${v}`} width={42}/>

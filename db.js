@@ -20,9 +20,20 @@ export const getUserMeta = async () => {
 };
 
 /* ── TRANSACTIONS ── */
-export const getTxns = async (limit = 300) =>
-  must(await supabase.from('transactions').select('*')
-    .order('created_at', { ascending: false }).limit(limit)) ?? [];
+// Load the full transaction history in bounded pages. Budget rollover must
+// never silently ignore older expenses because a fixed 300-row window was reached.
+export const getTxns = async () => {
+  const pageSize = 1000;
+  const rows = [];
+  for (let from = 0; ; from += pageSize) {
+    const page = must(await supabase.from('transactions').select('*')
+      .order('created_at', { ascending: false })
+      .range(from, from + pageSize - 1)) ?? [];
+    rows.push(...page);
+    if (page.length < pageSize) break;
+  }
+  return rows;
+};
 
 export const addTxn = async (txn) =>
   must(await supabase.from('transactions').insert({ ...txn, user_id: await uid() }));
