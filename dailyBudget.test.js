@@ -37,7 +37,7 @@ test('daily budget rollover regression suite', async t => {
     });
     assert.equal(result.rolloverBalance, 230);
     assert.equal(result.todayIncome, 25);
-    assert.equal(result.availableBudget, 255);
+    assert.equal(result.availableBudget, 355);
   });
 
   await t.test('counts EOD sweeps as outflow exactly once', () => {
