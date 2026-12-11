@@ -88,7 +88,7 @@ export default function App() {
   if (dataLoading) return <Splash text="Loading your data…" />;
 
   return <>
-    <MainApp onSignOut={signOut} userEmail={user.email} userAvatar={user.user_metadata?.avatar_url} />
+    <MainApp onSignOut={signOut} userEmail={user.email} userAvatar={user.user_metadata?.avatar_url} accountCreatedAt={user.created_at} />
     {showWelcome && <WelcomeCelebration
       name={user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split('@')[0] || 'there'}
       onDone={() => setShowWelcome(false)}
