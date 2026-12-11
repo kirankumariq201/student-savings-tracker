@@ -6,6 +6,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, Cell, PieChart, Pie, ResponsiveContainer } from 'recharts';
 import { useStore } from './useStore.js';
+import { calculateDailyBudget } from './dailyBudget.js';
 
 /* ── THEME ─────────────────────────────────────────────────── */
 const makeT = dark => ({
@@ -510,7 +511,7 @@ function ProfileEditModal({settings,onSave,onClose,T}){
 /* ══════════════════════════════════════════════════════════════
    MAIN APP COMPONENT
 ══════════════════════════════════════════════════════════════ */
-export default function MainApp({ onSignOut, userEmail, userAvatar }) {
+export default function MainApp({ onSignOut, userEmail, userAvatar, accountCreatedAt }) {
   /* ── store ── */
   const { txns, jars, quickLogs, settings,
           addTxn, deleteTxn, addJar, deleteJar, updateJarBalance,
@@ -559,32 +560,19 @@ export default function MainApp({ onSignOut, userEmail, userAvatar }) {
   const sym = settings?.currency ?? '₹';
 
   /* ── computed ── */
-  const todayTxns  = useMemo(() => txns.filter(t => dateKey(t.created_at||t.ts)===localDayKey && (t.type==='expense'||t.type==='eodSweep')), [txns,localDayKey]);
-  const todaySpend = useMemo(() => todayTxns.reduce((s,t) => s+(t.amount||t.amt||0), 0), [todayTxns]);
-  const todayIncome= useMemo(() => txns.filter(t => dateKey(t.created_at||t.ts)===localDayKey && t.type==='income').reduce((s,t) => s+(t.amount||t.amt||0), 0), [txns,localDayKey]);
   const dailyLimit = settings?.daily_limit ?? 500;
-  // Carry forward each completed day's unused allowance. Income adds to the
-  // same running balance; expenses and EOD sweeps consume it.
-  const rolloverBalance = useMemo(() => {
-    const firstTxn = txns.reduce((earliest,t) => {
-      const d = validDate(t.created_at||t.ts);
-      return d && (!earliest || d < earliest) ? d : earliest;
-    }, null);
-    const created = validDate(settings?.created_at) || firstTxn || new Date();
-    const startKey = dateKey(created);
-    const today = new Date();
-    const todayStart = Date.UTC(today.getFullYear(),today.getMonth(),today.getDate());
-    const start = new Date(created);
-    const startDay = Date.UTC(start.getFullYear(),start.getMonth(),start.getDate());
-    const completedDays = Math.max(0,Math.round((todayStart-startDay)/86400000));
-    const previous = txns.filter(t => {
-      const key=dateKey(t.created_at||t.ts);
-      return key && key>=startKey && key<localDayKey;
-    });
-    const income = previous.filter(t=>t.type==='income').reduce((sum,t)=>sum+Number(t.amount||t.amt||0),0);
-    const outflow = previous.filter(t=>t.type==='expense'||t.type==='eodSweep').reduce((sum,t)=>sum+Number(t.amount||t.amt||0),0);
-    return completedDays*dailyLimit + income - outflow;
-  },[txns,settings?.created_at,dailyLimit,localDayKey]);
+  const budget = useMemo(() => calculateDailyBudget({
+    transactions: txns,
+    dailyLimit,
+    accountCreatedAt,
+    settingsCreatedAt: settings?.created_at,
+    now: new Date(),
+  }), [txns,dailyLimit,accountCreatedAt,settings?.created_at,localDayKey]);
+  const todaySpend = budget.todaySpend;
+  const todayIncome = budget.todayIncome;
+  const rolloverBalance = budget.rolloverBalance;
+  const availableBudget = budget.availableBudget;
+  const safe = budget.remaining;
   const { streak, zeroDay } = useMemo(()=>{
     const ex = txns.filter(t=>t.type==='expense');
     if(!ex.length) return {streak:0,zeroDay:false};
