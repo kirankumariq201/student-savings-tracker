@@ -509,6 +509,15 @@ function ProfileEditModal({settings,onSave,onClose,T}){
   </div></BSOverlay>;
 }
 
+function PremiumChartTooltip({ active, payload, sym }) {
+  if (!active || !payload?.length) return null;
+  const point = payload[0];
+  return <div style={{minWidth:116,padding:'11px 14px',borderRadius:13,background:'#10131A',border:'1px solid rgba(255,255,255,.16)',boxShadow:'0 12px 32px rgba(0,0,0,.42)',color:'#F7F7FB',pointerEvents:'none'}}>
+    <div style={{fontSize:11,fontWeight:700,color:'#C8C3D8',marginBottom:5}}>{point.name || point.payload?.name || 'Category'}</div>
+    <div style={{fontSize:15,fontWeight:850,color:'#FFFFFF',fontVariantNumeric:'tabular-nums'}}>{f(point.value,sym)}</div>
+  </div>;
+}
+
 /* ══════════════════════════════════════════════════════════════
    MAIN APP COMPONENT
 ══════════════════════════════════════════════════════════════ */
@@ -858,7 +867,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar, accountCreat
                   <Bar dataKey="spend" radius={[8,8,0,0]}>{barData.map((e,i)=><Cell key={i} fill={e.isToday?T.violet:T.violet+'77'}/>)}</Bar>
                 </BarChart></ResponsiveContainer>}</>}
               {aView==='donut'&&<><div style={{fontSize:13,fontWeight:700,color:T.text,marginBottom:12,paddingLeft:8}}>Spending by category</div>
-                {catTotals.length===0?<div className="chart-empty" style={{'--chart-muted':T.muted}}>No category spending yet. Your breakdown will appear here.</div>:<ResponsiveContainer width="100%" height={220}><PieChart><Pie data={catTotals} cx="50%" cy="50%" innerRadius={55} outerRadius={82} dataKey="value" paddingAngle={3}>{catTotals.map((_,i)=><Cell key={i} fill={C6[i%C6.length]}/>)}</Pie><Tooltip formatter={(v,n)=>[f(v,sym),n]} contentStyle={{borderRadius:14,border:`1px solid ${T.bdr}`,fontSize:12,background:T.card,color:T.text,boxShadow:'0 12px 32px rgba(0,0,0,.28)',padding:'10px 13px'}} itemStyle={{color:T.text,fontWeight:750}} labelStyle={{color:T.muted,fontSize:11,fontWeight:700,marginBottom:4}} wrapperStyle={{zIndex:30,outline:'none'}} cursor={false}/></PieChart></ResponsiveContainer>}
+                {catTotals.length===0?<div className="chart-empty" style={{'--chart-muted':T.muted}}>No category spending yet. Your breakdown will appear here.</div>:<ResponsiveContainer width="100%" height={220}><PieChart><Pie data={catTotals} cx="50%" cy="50%" innerRadius={55} outerRadius={82} dataKey="value" paddingAngle={3}>{catTotals.map((_,i)=><Cell key={i} fill={C6[i%C6.length]}/>)}</Pie><Tooltip content={<PremiumChartTooltip sym={sym}/>} cursor={false} wrapperStyle={{zIndex:40,outline:'none'}}/></PieChart></ResponsiveContainer>}
                 <div style={{display:'flex',flexWrap:'wrap',gap:8,padding:'0 8px'}}>{catTotals.map((c,i)=><div key={c.name} style={{display:'flex',alignItems:'center',gap:4}}><div style={{width:8,height:8,borderRadius:'50%',background:C6[i%C6.length]}}/><span style={{fontSize:11,color:T.muted}}>{c.name}</span></div>)}</div></>}
               {aView==='funnel'&&<><div style={{fontSize:13,fontWeight:700,color:T.text,marginBottom:14,paddingLeft:8}}>Spending pyramid</div>
                 {catTotals.length===0?<div className="chart-empty" style={{'--chart-muted':T.muted}}>No category spending to display yet.</div>:catTotals.map((cat,i)=>{const tot=catTotals.reduce((s,c)=>s+c.value,0);const w=Math.max(15,(cat.value/(catTotals[0]?.value||1))*100);const col=C6[i%C6.length];
