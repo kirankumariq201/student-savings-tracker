@@ -33,12 +33,10 @@ CREATE TABLE IF NOT EXISTS transactions (
   category     TEXT         NOT NULL,
   label        TEXT,
   type         TEXT         NOT NULL CHECK (type IN ('expense','income','eodSweep','vaultDeposit')),
-  jar_id       UUID,                   -- populated when type = 'vaultDeposit'
+  jar_id       UUID,
   split_people INTEGER      NOT NULL DEFAULT 1,
   created_at   TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
-
--- Fast query: "all of this user's transactions, newest first"
 CREATE INDEX IF NOT EXISTS idx_txn_user_date
   ON transactions(user_id, created_at DESC);
 
@@ -56,6 +54,7 @@ CREATE TABLE IF NOT EXISTS jars (
   created_at      TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
   updated_at      TIMESTAMPTZ   NOT NULL DEFAULT NOW()
 );
+CREATE INDEX IF NOT EXISTS idx_jars_user_id ON jars(user_id);
 
 -- ── QUICK LOGS ─────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS quick_logs (
@@ -67,6 +66,7 @@ CREATE TABLE IF NOT EXISTS quick_logs (
   emoji     TEXT         NOT NULL DEFAULT '📋',
   position  INTEGER      NOT NULL DEFAULT 0
 );
+CREATE INDEX IF NOT EXISTS idx_quick_logs_user_id ON quick_logs(user_id);
 
 -- ── BADGES ─────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS user_badges (
@@ -74,51 +74,54 @@ CREATE TABLE IF NOT EXISTS user_badges (
   user_id    UUID        REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
   badge_id   TEXT        NOT NULL,
   progress   INTEGER     NOT NULL DEFAULT 0,
-  earned_at  TIMESTAMPTZ,           -- NULL = not yet earned
+  earned_at  TIMESTAMPTZ,
   UNIQUE(user_id, badge_id)
 );
 
--- ════════════════════════════════════════════════════════════
--- ROW LEVEL SECURITY
--- Every user can only read and write their own rows.
--- This is enforced at the Postgres engine level — impossible to bypass.
--- ════════════════════════════════════════════════════════════
+-- ── ROW LEVEL SECURITY ─────────────────────────────────────
+ALTER TABLE user_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE transactions  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE jars          ENABLE ROW LEVEL SECURITY;
+ALTER TABLE quick_logs    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_badges   ENABLE ROW LEVEL SECURITY;
 
-ALTER TABLE user_settings  ENABLE ROW LEVEL SECURITY;
-ALTER TABLE transactions   ENABLE ROW LEVEL SECURITY;
-ALTER TABLE jars           ENABLE ROW LEVEL SECURITY;
-ALTER TABLE quick_logs     ENABLE ROW LEVEL SECURITY;
-ALTER TABLE user_badges    ENABLE ROW LEVEL SECURITY;
+DO $$
+DECLARE
+  table_name text;
+BEGIN
+  FOREACH table_name IN ARRAY ARRAY['user_settings','transactions','jars','quick_logs','user_badges'] LOOP
+    EXECUTE format('DROP POLICY IF EXISTS self_only ON public.%I', table_name);
+    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', table_name || '_select_own', table_name);
+    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', table_name || '_insert_own', table_name);
+    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', table_name || '_update_own', table_name);
+    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', table_name || '_delete_own', table_name);
 
--- Drop first so re-running this file is idempotent
-DROP POLICY IF EXISTS "self_only" ON user_settings;
-DROP POLICY IF EXISTS "self_only" ON transactions;
-DROP POLICY IF EXISTS "self_only" ON jars;
-DROP POLICY IF EXISTS "self_only" ON quick_logs;
-DROP POLICY IF EXISTS "self_only" ON user_badges;
+    EXECUTE format(
+      'CREATE POLICY %I ON public.%I FOR SELECT TO authenticated USING (user_id = (SELECT auth.uid()))',
+      table_name || '_select_own', table_name
+    );
+    EXECUTE format(
+      'CREATE POLICY %I ON public.%I FOR INSERT TO authenticated WITH CHECK (user_id = (SELECT auth.uid()))',
+      table_name || '_insert_own', table_name
+    );
+    EXECUTE format(
+      'CREATE POLICY %I ON public.%I FOR UPDATE TO authenticated USING (user_id = (SELECT auth.uid())) WITH CHECK (user_id = (SELECT auth.uid()))',
+      table_name || '_update_own', table_name
+    );
+    EXECUTE format(
+      'CREATE POLICY %I ON public.%I FOR DELETE TO authenticated USING (user_id = (SELECT auth.uid()))',
+      table_name || '_delete_own', table_name
+    );
+  END LOOP;
+END;
+$$;
 
-CREATE POLICY "self_only" ON user_settings
-  FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
-
-CREATE POLICY "self_only" ON transactions
-  FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
-
-CREATE POLICY "self_only" ON jars
-  FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
-
-CREATE POLICY "self_only" ON quick_logs
-  FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
-
-CREATE POLICY "self_only" ON user_badges
-  FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
-
--- ════════════════════════════════════════════════════════════
--- AUTO-UPDATE updated_at TRIGGER
--- ════════════════════════════════════════════════════════════
-
-CREATE OR REPLACE FUNCTION set_updated_at()
-RETURNS TRIGGER LANGUAGE plpgsql AS
-$$
+-- ── UPDATED_AT TRIGGERS ────────────────────────────────────
+CREATE OR REPLACE FUNCTION public.set_updated_at()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public
+AS $$
 BEGIN
   NEW.updated_at = NOW();
   RETURN NEW;
@@ -128,29 +131,36 @@ $$;
 DROP TRIGGER IF EXISTS trg_settings_updated ON user_settings;
 CREATE TRIGGER trg_settings_updated
   BEFORE UPDATE ON user_settings
-  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
 DROP TRIGGER IF EXISTS trg_jars_updated ON jars;
 CREATE TRIGGER trg_jars_updated
   BEFORE UPDATE ON jars
-  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
--- ════════════════════════════════════════════════════════════
--- SEED DEFAULT BADGES for new users (called from app on first login)
--- This stored procedure inserts default badge rows if none exist.
--- ════════════════════════════════════════════════════════════
-
-CREATE OR REPLACE FUNCTION seed_default_badges(p_user_id UUID)
-RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER AS
-$$
+-- ── SAFE DEFAULT BADGE SEEDER ──────────────────────────────
+CREATE OR REPLACE FUNCTION public.seed_default_badges(p_user_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = pg_catalog, public
+AS $$
 DECLARE
-  badge_ids TEXT[] := ARRAY['b1','b2','b3','b4','b5','b6'];
-  bid TEXT;
+  badge_id text;
 BEGIN
-  FOREACH bid IN ARRAY badge_ids LOOP
-    INSERT INTO user_badges(user_id, badge_id, progress)
-    VALUES (p_user_id, bid, 0)
+  IF auth.uid() IS NULL OR auth.uid() IS DISTINCT FROM p_user_id THEN
+    RAISE EXCEPTION 'Not authorized to seed badges for this user'
+      USING ERRCODE = '42501';
+  END IF;
+
+  FOREACH badge_id IN ARRAY ARRAY['b1','b2','b3','b4','b5','b6'] LOOP
+    INSERT INTO public.user_badges(user_id, badge_id, progress)
+    VALUES (p_user_id, badge_id, 0)
     ON CONFLICT (user_id, badge_id) DO NOTHING;
   END LOOP;
 END;
 $$;
+
+REVOKE ALL ON FUNCTION public.seed_default_badges(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.seed_default_badges(uuid) FROM anon;
+GRANT EXECUTE ON FUNCTION public.seed_default_badges(uuid) TO authenticated;
