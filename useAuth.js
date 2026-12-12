@@ -9,23 +9,56 @@ export function useAuth() {
   const hydratedFor = useRef(null);
 
   useEffect(() => {
-    const sync = (u) => {
-      setUser(u ?? null);
-      if (u && hydratedFor.current !== u.id) {
-        hydratedFor.current = u.id;
-        hydrate();
+    let active = true;
+    let authEventReceived = false;
+    let hydrateTimer = null;
+
+    const applyUser = (nextUser) => {
+      if (!active) return;
+      const next = nextUser ?? null;
+      setUser(next);
+
+      if (next && hydratedFor.current !== next.id) {
+        hydratedFor.current = next.id;
+        // Run after the auth callback returns so data hydration cannot contend
+        // with Supabase's internal auth lock while it restores the session.
+        hydrateTimer = window.setTimeout(() => {
+          if (active) hydrate();
+        }, 0);
+      } else if (!next) {
+        if (hydrateTimer !== null) window.clearTimeout(hydrateTimer);
+        hydrateTimer = null;
+        hydratedFor.current = null;
       }
-      if (!u) hydratedFor.current = null;
+      setLoading(false);
     };
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      sync(session?.user);
-      setLoading(false);
-    });
+    // Subscribe first: this prevents a late getSession() result from
+    // overwriting a newer sign-in/sign-out event.
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event, session) => sync(session?.user)
+      (_event, session) => {
+        authEventReceived = true;
+        applyUser(session?.user);
+      }
     );
-    return () => subscription.unsubscribe();
+
+    supabase.auth.getSession().then(({ data: { session }, error }) => {
+      if (!active || authEventReceived) return;
+      if (error) throw error;
+      applyUser(session?.user);
+    }).catch((error) => {
+      console.error('Unable to restore authentication session', error);
+      if (active && !authEventReceived) {
+        setUser(null);
+        setLoading(false);
+      }
+    });
+
+    return () => {
+      active = false;
+      if (hydrateTimer !== null) window.clearTimeout(hydrateTimer);
+      subscription.unsubscribe();
+    };
   }, [hydrate]);
 
   const signInWithGoogle = useCallback(() =>
