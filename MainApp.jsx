@@ -232,18 +232,29 @@ function Gauge({safe,limit,sym,T}){
 }
 
 /* ── BOTTOM NAV ─────────────────────────────────────────────── */
+function NavIcon({name}){
+  const common={width:19,height:19,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true};
+  const paths={
+    home:<><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9"/><path d="M9 20v-6h6v6"/></>,
+    jars:<><path d="M8 3h8"/><path d="M9 3v3l-2 2v11a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V8l-2-2V3"/><path d="M7 11h10"/><path d="M10 15h4"/></>,
+    analytics:<><path d="M4 19V5"/><path d="M4 19h17"/><path d="m7 15 4-4 3 2 5-6"/><path d="M16 7h3v3"/></>,
+    profile:<><circle cx="12" cy="8" r="3.5"/><path d="M5 21a7 7 0 0 1 14 0"/></>
+  };
+  return <svg {...common}>{paths[name]||paths.home}</svg>;
+}
+
 function BottomNav({tab,setTab,T}){
-  const items=[{id:'home',e:'🏠',l:'Home'},{id:'jars',e:'🏦',l:'Jars'},{id:'analytics',e:'📊',l:'Analytics'},{id:'profile',e:'👤',l:'Profile'}];
+  const items=[{id:'home',icon:'home',l:'Home'},{id:'jars',icon:'jars',l:'Jars'},{id:'analytics',icon:'analytics',l:'Analytics'},{id:'profile',icon:'profile',l:'Profile'}];
   return <div className="mobile-nav" style={{position:'fixed',bottom:0,left:'50%',transform:'translateX(-50%)',width:'100%',maxWidth:430,background:T.card+'F5',borderTop:`1px solid ${T.bdr}`,display:'flex',padding:'8px 0 20px',zIndex:100,backdropFilter:'blur(16px)'}}>
     {items.map(it=><button key={it.id} onClick={()=>setTab(it.id)} aria-current={tab===it.id?"page":undefined} style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',gap:2,background:'none',border:'none',cursor:'pointer',padding:'4px 0',opacity:tab===it.id?1:.38,transition:'opacity .2s'}}>
-      <span style={{fontSize:19,lineHeight:1}}>{it.e}</span>
+      <span style={{display:"grid",placeItems:"center",width:22,height:22}}><NavIcon name={it.icon}/></span>
       <span style={{fontSize:10,fontWeight:700,color:tab===it.id?T.violet:T.muted}}>{it.l}</span>
     </button>)}
   </div>;
 }
 
 function DesktopNav({tab,setTab,T}){
-  const items=[{id:'home',e:'◫',l:'Overview'},{id:'jars',e:'◈',l:'Savings goals'},{id:'analytics',e:'⌁',l:'Insights'},{id:'profile',e:'◎',l:'Profile'}];
+  const items=[{id:'home',icon:'home',l:'Overview'},{id:'jars',icon:'jars',l:'Savings goals'},{id:'analytics',icon:'analytics',l:'Insights'},{id:'profile',icon:'profile',l:'Profile'}];
   return <aside className="desktop-nav" style={{background:T.card,borderRight:`1px solid ${T.bdr}`,boxShadow:'8px 0 36px rgba(20,35,27,.025)'}}>
     <div style={{padding:'30px 25px 34px',display:'flex',alignItems:'center',gap:12}}>
       <div style={{width:38,height:38,borderRadius:13,display:'grid',placeItems:'center',background:T.violetA,color:T.violet,fontSize:20,fontWeight:800}}>S</div>
@@ -252,7 +263,7 @@ function DesktopNav({tab,setTab,T}){
     <div style={{padding:'0 15px',display:'grid',gap:6}}>
       <div style={{padding:'0 12px 10px',fontSize:9,fontWeight:800,letterSpacing:1.8,color:T.muted}}>WORKSPACE</div>
       {items.map(item=><button key={item.id} onClick={()=>setTab(item.id)} aria-current={tab===item.id?"page":undefined} style={{display:'flex',alignItems:'center',gap:13,padding:'13px 14px',border:0,borderRadius:12,textAlign:'left',background:tab===item.id?T.violetA:'transparent',color:tab===item.id?T.violet:T.muted,fontSize:13,fontWeight:tab===item.id?800:650,cursor:'pointer',letterSpacing:'.1px',boxShadow:tab===item.id?'inset 2px 0 0 '+T.violet:'none'}}>
-        <span style={{width:22,textAlign:'center',fontSize:20,lineHeight:1}}>{item.e}</span>{item.l}
+        <span style={{width:22,display:"grid",placeItems:"center"}}><NavIcon name={item.icon}/></span>{item.l}
       </button>)}
     </div>
     <div style={{marginTop:'auto',padding:'18px 22px 24px'}}>
