@@ -950,7 +950,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar, accountCreat
               {userAvatar
                 ? <img src={userAvatar} alt="avatar" style={{width:76,height:76,borderRadius:'50%',border:'3px solid rgba(255,255,255,.3)',margin:'0 auto 12px',display:'block'}}/>
                 : <div style={{width:76,height:76,borderRadius:'50%',background:'rgba(255,255,255,.18)',border:'3px solid rgba(255,255,255,.3)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:38,margin:'0 auto 12px'}}>🎓</div>}
-              <div style={{fontSize:22,fontWeight:900}}>{settings?.name||userEmail?.split('@')[0]||'Student'}</div>
+              <div style={{fontSize:22,fontWeight:900}}>{settings?.name||userEmail?.split('@')[0]||'Your profile'}</div>
               <div style={{fontSize:13,opacity:.82,marginTop:3}}>{settings?.course} {settings?.branch?`· ${settings.branch}`:''}</div>
               <div style={{display:'inline-block',background:'rgba(255,255,255,.18)',borderRadius:22,padding:'6px 18px',marginTop:14,fontSize:13,fontWeight:700}}>Level {Math.min(15,Math.floor(totalSaved/1000)+1)} Campus Saver ✨</div>
               <div style={{marginTop:12}}>
