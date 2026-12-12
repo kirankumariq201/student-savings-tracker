@@ -1,6 +1,6 @@
-# Student Smart Savings Tracker
+# Money Tracker
 
-A mobile-first savings and expense tracker for students. Track daily spending, set budgets, create savings jars, and review spending analytics.
+A simple, responsive money tracker for anyone. Track spending, set budgets, build savings goals, and understand where your money goes.
 
 ## Features
 
