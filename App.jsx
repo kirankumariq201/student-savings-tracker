@@ -38,7 +38,7 @@ function Splash({ text = 'Getting things ready…' }) {
         @media(prefers-reduced-motion:reduce){.sl-jar,.sl-coin,.sl-orbit,.sl-spark,.sl-track:after{animation:none!important}.sl-coin{opacity:.75;transform:translateY(42px)}}
       `}</style>
       <section className="sl-content" aria-live="polite" aria-busy="true">
-        <div className="sl-brand">STUDENT SAVER</div>
+        <div className="sl-brand">MONEY TRACKER</div>
         <div className="sl-scene" aria-hidden="true">
           <div className="sl-orbit"/>
           <span className="sl-spark a">✦</span><span className="sl-spark b">✧</span><span className="sl-spark c">✦</span>

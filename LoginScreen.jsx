@@ -82,7 +82,7 @@ export default function LoginScreen({ onSignIn }) {
         </section>
         <section className="login-card">
           <div className="login-mark">₹</div>
-          <h2>Welcome to Student Saver</h2>
+          <h2>Welcome to Money Tracker</h2>
           <p className="login-card-copy">Your money deserves a little more intention. Sign in to pick up where your goals begin.</p>
           <button className="google-button" onClick={onSignIn}>
             <span dangerouslySetInnerHTML={{ __html: GOOGLE_LOGO }} style={{ display:'flex' }}/>

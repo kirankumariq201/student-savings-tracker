@@ -110,6 +110,23 @@ const CSS = `
   input[type=number]::-webkit-outer-spin-button,
   input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
   ::-webkit-scrollbar{display:none}
+  /* Shared visual system: restrained sizing and consistent component rhythm. */
+  .app-shell{font-family:inherit;font-optical-sizing:auto;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;font-kerning:normal}
+  .app-shell button{box-sizing:border-box;font-family:inherit;line-height:1.2;letter-spacing:inherit}
+  .app-shell input,.app-shell select,.app-shell textarea{box-sizing:border-box;font-family:inherit;min-width:0}
+  .app-shell svg{flex-shrink:0}
+  .ui-card{border:1px solid var(--ui-border)!important;border-radius:var(--ui-radius-card)!important;box-shadow:var(--ui-shadow-card)}
+  .ui-control{min-height:var(--ui-control-height);border-radius:var(--ui-radius-control)}
+  .ui-muted-label{font-size:var(--ui-text-xs);font-weight:650;letter-spacing:.025em}
+  .ui-stat-icon{font-size:20px!important;line-height:1;display:block;margin-bottom:7px}
+  .ui-stat-value{font-size:15px;font-weight:800;line-height:1.25;font-variant-numeric:tabular-nums}
+  .ui-stat-label{font-size:11px;line-height:1.3;font-weight:600}
+  .ui-transaction-icon{width:42px!important;height:42px!important;border-radius:13px!important;font-size:18px!important}
+  .ui-nav-icon svg{width:18px;height:18px}
+  @media(max-width:380px){
+    .ui-stat-label{font-size:10px}
+    .ui-transaction-icon{width:38px!important;height:38px!important}
+  }
   button{font-family:inherit;-webkit-tap-highlight-color:transparent;transition:transform .18s ease,box-shadow .2s ease,border-color .2s ease,background-color .2s ease}
   button:active{transform:scale(.985)}
   button:focus-visible,input:focus-visible{outline:2px solid var(--app-accent, #8172D8);outline-offset:3px}
@@ -209,7 +226,7 @@ function Confetti({milestone,onDone}){
 /* ── SMALL COMPONENTS ───────────────────────────────────────── */
 function Toast({msg,T,onDone}){useEffect(()=>{const t=setTimeout(onDone,2800);return()=>clearTimeout(t);},[]);return <div style={{position:'fixed',top:24,left:'50%',transform:'translateX(-50%)',background:T.text,color:T.card,borderRadius:24,padding:'11px 22px',fontSize:13,fontWeight:600,zIndex:9999,maxWidth:'90vw',whiteSpace:'nowrap',boxShadow:'0 8px 32px rgba(0,0,0,.25)',animation:'toastIn .32s cubic-bezier(.34,1.56,.64,1)'}}>{msg}</div>;}
 function Pill({label,value,color,T,onClick}){return <div onClick={onClick} style={{flex:1,background:color+'14',borderRadius:14,padding:'9px 6px',textAlign:'center',cursor:onClick?'pointer':'default'}}><div style={{fontSize:14,fontWeight:800,color}}>{value}</div><div style={{fontSize:9,fontWeight:600,color:T.muted,letterSpacing:'.5px',marginTop:1}}>{label.toUpperCase()}</div></div>;}
-function StatCard({emoji,label,value,color,T}){return <div style={{flex:1,background:T.card,borderRadius:20,padding:'14px 8px',textAlign:'center',border:`1px solid ${T.bdr}`}}><div style={{fontSize:24,marginBottom:5}}>{emoji}</div><div style={{fontSize:15,fontWeight:800,color}}>{value}</div><div style={{fontSize:10,color:T.muted,fontWeight:600,marginTop:2}}>{label}</div></div>;}
+function StatCard({emoji,label,value,color,T}){return <div className="ui-card" style={{flex:1,background:T.card,padding:'14px 8px',textAlign:'center'}}><div className="ui-stat-icon">{emoji}</div><div className="ui-stat-value" style={{color}}>{value}</div><div className="ui-stat-label" style={{color:T.muted,marginTop:3}}>{label}</div></div>;}
 function BSOverlay({children,onClose}){return <div style={{position:'fixed',inset:0,zIndex:200,background:'rgba(10,10,30,.55)',display:'flex',alignItems:'flex-end',justifyContent:'center'}} onClick={e=>e.target===e.currentTarget&&onClose()}>{children}</div>;}
 function COverlay({children,onClose}){return <div style={{position:'fixed',inset:0,zIndex:200,background:'rgba(10,10,30,.55)',display:'flex',alignItems:'center',justifyContent:'center',padding:20}} onClick={e=>e.target===e.currentTarget&&onClose()}>{children}</div>;}
 function MHead({title,onClose,T}){return <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'20px 20px 16px'}}><span style={{fontSize:18,fontWeight:800,color:T.text}}>{title}</span><button onClick={onClose} style={{background:'none',border:'none',fontSize:22,cursor:'pointer',color:T.muted}}>✕</button></div>;}
@@ -247,7 +264,7 @@ function BottomNav({tab,setTab,T}){
   const items=[{id:'home',icon:'home',l:'Home'},{id:'jars',icon:'jars',l:'Jars'},{id:'analytics',icon:'analytics',l:'Analytics'},{id:'profile',icon:'profile',l:'Profile'}];
   return <div className="mobile-nav" style={{position:'fixed',bottom:0,left:'50%',transform:'translateX(-50%)',width:'100%',maxWidth:430,background:T.card+'F5',borderTop:`1px solid ${T.bdr}`,display:'flex',padding:'8px 0 20px',zIndex:100,backdropFilter:'blur(16px)'}}>
     {items.map(it=><button key={it.id} onClick={()=>setTab(it.id)} aria-current={tab===it.id?"page":undefined} style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',gap:2,background:'none',border:'none',cursor:'pointer',padding:'4px 0',opacity:tab===it.id?1:.38,transition:'opacity .2s'}}>
-      <span style={{display:"grid",placeItems:"center",width:22,height:22}}><NavIcon name={it.icon}/></span>
+      <span className="ui-nav-icon" style={{display:"grid",placeItems:"center",width:22,height:22}}><NavIcon name={it.icon}/></span>
       <span style={{fontSize:10,fontWeight:700,color:tab===it.id?T.violet:T.muted}}>{it.l}</span>
     </button>)}
   </div>;
@@ -257,13 +274,13 @@ function DesktopNav({tab,setTab,T}){
   const items=[{id:'home',icon:'home',l:'Overview'},{id:'jars',icon:'jars',l:'Savings goals'},{id:'analytics',icon:'analytics',l:'Insights'},{id:'profile',icon:'profile',l:'Profile'}];
   return <aside className="desktop-nav" style={{background:T.card,borderRight:`1px solid ${T.bdr}`,boxShadow:'8px 0 36px rgba(20,35,27,.025)'}}>
     <div style={{padding:'30px 25px 34px',display:'flex',alignItems:'center',gap:12}}>
-      <div style={{width:38,height:38,borderRadius:13,display:'grid',placeItems:'center',background:T.violetA,color:T.violet,fontSize:20,fontWeight:800}}>S</div>
-      <div><div style={{fontSize:16,fontWeight:850,letterSpacing:'-.5px',color:T.text}}>Student Saver</div><div style={{fontSize:10,fontWeight:650,letterSpacing:1.5,color:T.muted,marginTop:3}}>MONEY, IN FOCUS</div></div>
+      <div style={{width:38,height:38,borderRadius:13,display:'grid',placeItems:'center',background:T.violetA,color:T.violet,fontSize:20,fontWeight:800}}>M</div>
+      <div><div style={{fontSize:16,fontWeight:850,letterSpacing:'-.5px',color:T.text}}>Money Tracker</div><div style={{fontSize:10,fontWeight:650,letterSpacing:1.5,color:T.muted,marginTop:3}}>MONEY, IN FOCUS</div></div>
     </div>
     <div style={{padding:'0 15px',display:'grid',gap:6}}>
       <div style={{padding:'0 12px 10px',fontSize:9,fontWeight:800,letterSpacing:1.8,color:T.muted}}>WORKSPACE</div>
       {items.map(item=><button key={item.id} onClick={()=>setTab(item.id)} aria-current={tab===item.id?"page":undefined} style={{display:'flex',alignItems:'center',gap:13,padding:'13px 14px',border:0,borderRadius:12,textAlign:'left',background:tab===item.id?T.violetA:'transparent',color:tab===item.id?T.violet:T.muted,fontSize:13,fontWeight:tab===item.id?800:650,cursor:'pointer',letterSpacing:'.1px',boxShadow:tab===item.id?'inset 2px 0 0 '+T.violet:'none'}}>
-        <span style={{width:22,display:"grid",placeItems:"center"}}><NavIcon name={item.icon}/></span>{item.l}
+        <span className="ui-nav-icon" style={{width:22,display:"grid",placeItems:"center"}}><NavIcon name={item.icon}/></span>{item.l}
       </button>)}
     </div>
     <div style={{marginTop:'auto',padding:'18px 22px 24px'}}>
@@ -277,9 +294,9 @@ function TxnRow({t,onDelete,sym,T}){
   const [show,setShow]=useState(false);
   const cfg=CAT[t.category||t.cat]||CAT.Other;
   const toggle=()=>setShow(s=>!s);
-  return <div className="transaction-item" style={{marginBottom:8}}>
+  return <div className="transaction-item ui-card" style={{marginBottom:8}}>
     <div role="button" tabIndex={0} aria-expanded={show} aria-label={`${t.label}, ${t.category||t.cat}, ${t.type==='expense'?'expense':'income'} of ${sym}${t.amount||t.amt}. Toggle transaction actions.`} onClick={toggle} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle();}}} style={{display:'flex',alignItems:'center',gap:12,padding:'13px 14px',background:T.card,borderRadius:18,border:`1px solid ${show?T.coral+'55':T.bdr}`,cursor:'pointer',transition:'border .2s,background .2s,transform .2s',outlineOffset:3}}>
-      <div style={{width:44,height:44,borderRadius:15,background:cfg.a,display:'flex',alignItems:'center',justifyContent:'center',fontSize:20,flexShrink:0}}>{cfg.e}</div>
+      <div className="ui-transaction-icon" style={{background:cfg.a,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>{cfg.e}</div>
       <div style={{flex:1,minWidth:0}}>
         <div style={{fontSize:14,fontWeight:700,color:T.text,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{t.label}</div>
         <div style={{fontSize:11,color:T.muted,marginTop:3}}>{t.category||t.cat} · {hm(t.created_at||t.ts)}</div>
@@ -764,7 +781,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar, accountCreat
   return <>
     <style>{CSS}</style>
     <div style={{background:T.bg,minHeight:'100dvh',display:'flex',flexDirection:'column',alignItems:'center'}}>
-      <div className="app-shell" style={{'--app-bg':T.bg,'--app-accent':T.violet,width:'100%',minHeight:'100dvh',position:'relative',background:T.bg}}>
+      <div className="app-shell" style={{'--app-bg':T.bg,'--app-accent':T.violet,'--ui-border':T.bdr,'--ui-radius-card':'16px','--ui-radius-control':'11px','--ui-control-height':'42px','--ui-text-xs':'11px','--ui-space-1':'4px','--ui-space-2':'8px','--ui-space-3':'12px','--ui-space-4':'16px','--ui-shadow-card':'0 8px 24px rgba(10,18,30,.035)',width:'100%',minHeight:'100dvh',position:'relative',background:T.bg}}>
         <DesktopNav tab={tab} setTab={setTab} T={T}/>
         <div className="app-content">
 
@@ -933,7 +950,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar, accountCreat
               {userAvatar
                 ? <img src={userAvatar} alt="avatar" style={{width:76,height:76,borderRadius:'50%',border:'3px solid rgba(255,255,255,.3)',margin:'0 auto 12px',display:'block'}}/>
                 : <div style={{width:76,height:76,borderRadius:'50%',background:'rgba(255,255,255,.18)',border:'3px solid rgba(255,255,255,.3)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:38,margin:'0 auto 12px'}}>🎓</div>}
-              <div style={{fontSize:22,fontWeight:900}}>{settings?.name||userEmail?.split('@')[0]||'Student'}</div>
+              <div style={{fontSize:22,fontWeight:900}}>{settings?.name||userEmail?.split('@')[0]||'Your profile'}</div>
               <div style={{fontSize:13,opacity:.82,marginTop:3}}>{settings?.course} {settings?.branch?`· ${settings.branch}`:''}</div>
               <div style={{display:'inline-block',background:'rgba(255,255,255,.18)',borderRadius:22,padding:'6px 18px',marginTop:14,fontSize:13,fontWeight:700}}>Level {Math.min(15,Math.floor(totalSaved/1000)+1)} Campus Saver ✨</div>
               <div style={{marginTop:12}}>
