@@ -158,6 +158,35 @@ const CSS = `
   @media (min-width:900px){.app-content{padding-left:34px;padding-right:34px}.app-page{padding-top:34px!important}.transaction-item [role="button"]:hover{transform:translateY(-1px)}}
   @media (prefers-reduced-motion:reduce){.transaction-item [role="button"]{transition:none!important}}
   .chart-empty{min-height:190px;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--chart-muted);font-size:13px;padding:20px;box-sizing:border-box}
+  @media (max-width:480px){
+    .home-hero{padding:26px 16px 0!important}
+    .home-quicklog{padding:18px 15px 16px!important;margin-bottom:14px!important}
+    .home-quicklog button{min-height:0!important}
+    .home-quicklog .quick-log-tile{min-height:72px!important;padding:9px 4px!important;border-radius:15px!important;gap:3px!important}
+    .home-quicklog .quick-log-icon{font-size:19px!important}
+    .home-quicklog>div:last-child{gap:7px!important}
+    .mobile-nav{padding:7px 0 max(10px,env(safe-area-inset-bottom))!important}
+    .mobile-nav button{min-height:44px!important;padding:5px 0!important}
+    .mobile-nav button span:first-child{font-size:19px!important}
+    .app-fab{width:50px!important;height:50px!important;font-size:22px!important;right:15px!important;bottom:calc(76px + env(safe-area-inset-bottom))!important}
+    .app-content{padding-bottom:calc(82px + env(safe-area-inset-bottom))!important}
+    .app-page{overflow-wrap:anywhere}
+  }
+  @media (max-width:390px){
+    .home-quicklog>div:last-child{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+    .home-quicklog .quick-log-tile{min-height:68px!important}
+    .home-quicklog .quick-log-icon{font-size:18px!important}
+    .home-recent{padding-left:12px!important;padding-right:12px!important}
+    .mobile-nav button span:last-child{font-size:9px!important}
+    .app-fab{width:46px!important;height:46px!important;font-size:20px!important}
+  }
+  @media (max-width:350px){
+    .home-quicklog{padding-left:12px!important;padding-right:12px!important}
+    .home-quicklog>div:last-child{gap:6px!important}
+    .home-quicklog .quick-log-tile{padding:8px 3px!important}
+    .app-page{padding-left:12px!important;padding-right:12px!important}
+  }
+
 `;
 const CC = ['#6C5CE7','#00F0A8','#FF6584','#FDCB6E','#A29BFE','#55EFC4','#fd79a8'];
 
@@ -207,7 +236,7 @@ function BottomNav({tab,setTab,T}){
   const items=[{id:'home',e:'🏠',l:'Home'},{id:'jars',e:'🏦',l:'Jars'},{id:'analytics',e:'📊',l:'Analytics'},{id:'profile',e:'👤',l:'Profile'}];
   return <div className="mobile-nav" style={{position:'fixed',bottom:0,left:'50%',transform:'translateX(-50%)',width:'100%',maxWidth:430,background:T.card+'F5',borderTop:`1px solid ${T.bdr}`,display:'flex',padding:'8px 0 20px',zIndex:100,backdropFilter:'blur(16px)'}}>
     {items.map(it=><button key={it.id} onClick={()=>setTab(it.id)} aria-current={tab===it.id?"page":undefined} style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',gap:2,background:'none',border:'none',cursor:'pointer',padding:'4px 0',opacity:tab===it.id?1:.38,transition:'opacity .2s'}}>
-      <span style={{fontSize:22}}>{it.e}</span>
+      <span style={{fontSize:19,lineHeight:1}}>{it.e}</span>
       <span style={{fontSize:10,fontWeight:700,color:tab===it.id?T.violet:T.muted}}>{it.l}</span>
     </button>)}
   </div>;
@@ -783,8 +812,8 @@ export default function MainApp({ onSignOut, userEmail, userAvatar, accountCreat
               </div>
               <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:10}}>
                 {quickLogs.map(item=>{const hit=tapped===item.id;return <div key={item.id} style={{position:'relative'}}>
-                  <button onPointerDown={()=>tileDown(item)} onPointerUp={()=>tileUp(item)} onPointerLeave={()=>clearTimeout(lpTimer.current)} style={{width:'100%',background:hit?CAT[item.category||item.cat]?.a:T.card,border:`1.5px solid ${hit?CAT[item.category||item.cat]?.c+'88':T.bdr}`,borderRadius:20,padding:'14px 6px',cursor:'pointer',display:'flex',flexDirection:'column',alignItems:'center',gap:5,transform:hit?'scale(.9)':'scale(1)',transition:'all .15s cubic-bezier(.4,0,.2,1)'}}>
-                    <span style={{fontSize:24}}>{item.emoji||item.e}</span>
+                  <button className="quick-log-tile" onPointerDown={()=>tileDown(item)} onPointerUp={()=>tileUp(item)} onPointerLeave={()=>clearTimeout(lpTimer.current)} style={{width:'100%',background:hit?CAT[item.category||item.cat]?.a:T.card,border:`1.5px solid ${hit?CAT[item.category||item.cat]?.c+'88':T.bdr}`,borderRadius:20,padding:'14px 6px',cursor:'pointer',display:'flex',flexDirection:'column',alignItems:'center',gap:5,transform:hit?'scale(.9)':'scale(1)',transition:'all .15s cubic-bezier(.4,0,.2,1)'}}>
+                    <span className="quick-log-icon" style={{fontSize:20,lineHeight:1.2}}>{item.emoji||item.e}</span>
                     <span style={{fontSize:11,fontWeight:700,color:T.text,lineHeight:1.2}}>{item.label}</span>
                     <span style={{fontSize:11,color:T.muted}}>{sym}{item.amount||item.amt}</span>
                   </button>
@@ -930,7 +959,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar, accountCreat
         </div>
 
         {/* FAB */}
-        <button className="app-fab" onClick={()=>setModal({type:'txn',initCat:'Food',initAmt:'',initLbl:''})} style={{position:'fixed',bottom:78,right:'max(16px, calc((100vw - 430px)/2 + 16px))',width:56,height:56,borderRadius:'50%',background:`linear-gradient(135deg,${T.violet},#9B8FFB)`,border:'none',color:'#fff',fontSize:26,cursor:'pointer',boxShadow:`0 6px 24px ${T.violet}88`,zIndex:90,display:'flex',alignItems:'center',justifyContent:'center'}}>＋</button>
+        <button className="app-fab" onClick={()=>setModal({type:'txn',initCat:'Food',initAmt:'',initLbl:''})} style={{position:'fixed',bottom:78,right:'max(16px, calc((100vw - 430px)/2 + 16px))',width:50,height:50,borderRadius:'50%',background:`linear-gradient(135deg,${T.violet},#9B8FFB)`,border:'none',color:'#fff',fontSize:23,cursor:'pointer',boxShadow:`0 6px 24px ${T.violet}66`,zIndex:90,display:'flex',alignItems:'center',justifyContent:'center'}}>＋</button>
         <BottomNav tab={tab} setTab={setTab} T={T}/>
 
         {/* ── MODALS ── */}
