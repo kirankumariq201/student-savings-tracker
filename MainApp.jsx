@@ -274,8 +274,8 @@ function DesktopNav({tab,setTab,T}){
   const items=[{id:'home',icon:'home',l:'Overview'},{id:'jars',icon:'jars',l:'Savings goals'},{id:'analytics',icon:'analytics',l:'Insights'},{id:'profile',icon:'profile',l:'Profile'}];
   return <aside className="desktop-nav" style={{background:T.card,borderRight:`1px solid ${T.bdr}`,boxShadow:'8px 0 36px rgba(20,35,27,.025)'}}>
     <div style={{padding:'30px 25px 34px',display:'flex',alignItems:'center',gap:12}}>
-      <div style={{width:38,height:38,borderRadius:13,display:'grid',placeItems:'center',background:T.violetA,color:T.violet,fontSize:20,fontWeight:800}}>S</div>
-      <div><div style={{fontSize:16,fontWeight:850,letterSpacing:'-.5px',color:T.text}}>Student Saver</div><div style={{fontSize:10,fontWeight:650,letterSpacing:1.5,color:T.muted,marginTop:3}}>MONEY, IN FOCUS</div></div>
+      <div style={{width:38,height:38,borderRadius:13,display:'grid',placeItems:'center',background:T.violetA,color:T.violet,fontSize:20,fontWeight:800}}>M</div>
+      <div><div style={{fontSize:16,fontWeight:850,letterSpacing:'-.5px',color:T.text}}>Money Tracker</div><div style={{fontSize:10,fontWeight:650,letterSpacing:1.5,color:T.muted,marginTop:3}}>MONEY, IN FOCUS</div></div>
     </div>
     <div style={{padding:'0 15px',display:'grid',gap:6}}>
       <div style={{padding:'0 12px 10px',fontSize:9,fontWeight:800,letterSpacing:1.8,color:T.muted}}>WORKSPACE</div>
