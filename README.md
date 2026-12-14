@@ -14,13 +14,25 @@ A simple, responsive money tracker for anyone. Track spending, set budgets, buil
 - Google sign-in through Supabase Auth
 - Per-user database isolation enforced by PostgreSQL Row Level Security (RLS)
 
-## Tech stack
+## How we built it
 
-- React 18 and Vite
-- Zustand for client state
-- Supabase Auth and PostgreSQL
-- Recharts
-- Vercel-compatible static frontend
+Money Tracker started as **Student Savings Tracker**: a way to answer one daily question, “How much can I spend today without falling behind on my budget?” It grew into a personal finance app with savings jars, spending trends, and a dashboard that shows what's safe to spend.
+
+- **Product direction and feedback:** [@kirankumariq201](https://github.com/kirankumariq201) defined the budgeting and savings workflows and guided the design through hands-on feedback on mobile and desktop.
+- **AI-assisted development:** GODDOT, Kiran's OpenAI assistant, helped review the code, improve the dashboard and sign-in feedback, and write tests for budget calculations and savings operations.
+- **One engineering decision:** Deposits and multi-jar sweeps update balances and the savings ledger in one database transaction. If any part fails, the whole change rolls back, so a failed sweep can't leave some jars updated and others untouched. See [the implementation and review](https://github.com/kirankumariq201/student-savings-tracker/pull/22).
+
+## Tools we used
+
+| Tool | What we used it for |
+| --- | --- |
+| React 18, Vite, and npm | Build the responsive web app and bundle it for deployment |
+| Zustand | Manage budget, expenses, and savings state in the browser |
+| Recharts | Visualize spending trends and category breakdowns |
+| Supabase, PostgreSQL, and Google OAuth | Sign users in, isolate their records, and save money changes in transactions |
+| Node.js test runner and PGlite | Test budget calculations, analytics, and savings rollback with synthetic data |
+| GitHub and GitHub Actions | Review changes in pull requests and run automated tests and production builds |
+| Vercel | Host the web app and create previews for pull requests |
 
 ## Project layout
 
