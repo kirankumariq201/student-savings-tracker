@@ -23,7 +23,7 @@ function WalletPointer({ position }) {
   </div>;
 }
 
-export default function LoginScreen({ onSignIn }) {
+export default function LoginScreen({ onSignIn, busy, error }) {
   const [position, setPosition] = useState({ x: 0, y: 0, visible: false });
   useEffect(() => {
     if (!window.matchMedia('(pointer: fine)').matches || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -57,6 +57,10 @@ export default function LoginScreen({ onSignIn }) {
         .login-card h2{font-size:22px;letter-spacing:-.7px;margin:0 0 8px;font-weight:800}
         .login-card-copy{font-size:12px;line-height:1.65;color:#a39eb3;margin:0 0 25px}
         .google-button{width:100%;display:flex;align-items:center;justify-content:center;gap:12px;padding:15px 18px;border-radius:14px;border:1px solid rgba(255,255,255,.16);background:#f7f6fb;color:#191725;font-size:14px;font-weight:750;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.18);transition:transform .2s,box-shadow .2s,background .2s}
+        .login-privacy{margin-top:12px;color:#d1d4df;font-size:12px;line-height:1.5}
+        .login-privacy summary{cursor:pointer;text-underline-offset:3px;text-decoration:underline}
+        .login-privacy p{margin:6px 0 0}
+        .google-button:focus-visible,.login-privacy summary:focus-visible{outline:2px solid #b7f0d8;outline-offset:4px}
         .google-button:hover{transform:translateY(-2px);box-shadow:0 13px 30px rgba(126,105,245,.22);background:#fff}
         .google-button:active{transform:translateY(0) scale(.99)}
         .login-security{display:flex;gap:8px;align-items:flex-start;color:#88849a;font-size:10px;line-height:1.6;margin:19px 0 0}
@@ -67,7 +71,7 @@ export default function LoginScreen({ onSignIn }) {
         .wallet-cash{position:absolute;top:-5px;left:15px;color:#f2cf7a;font-size:12px;font-weight:900;opacity:0;animation:cashFall 1.65s ease-in infinite}
         .cash-two{left:27px;animation-delay:.55s;color:#b8aaff}.cash-three{left:5px;animation-delay:1.1s}
         @keyframes cashFall{0%{opacity:0;transform:translateY(0) rotate(-12deg) scale(.7)}15%{opacity:1}100%{opacity:0;transform:translateY(39px) rotate(35deg) scale(.45)}}
-        @media (pointer:fine){.login-screen,.login-screen button{cursor:none}}
+        @media (pointer:fine) and (prefers-reduced-motion:no-preference){.login-screen,.login-screen button{cursor:none}}
         @media(max-width:760px){.login-screen{padding:42px 20px}.login-shell{grid-template-columns:1fr;gap:30px;max-width:440px}.login-quote{margin-bottom:20px;font-size:9px;letter-spacing:1.6px}.login-title{font-size:clamp(39px,11vw,54px);letter-spacing:-2.4px}.login-description{font-size:14px;margin:15px 0 20px}.login-features{gap:7px}.login-feature{font-size:10px;padding:8px 10px}.login-card{padding:26px 23px 23px;border-radius:23px}.login-mark{width:47px;height:47px;font-size:23px;margin-bottom:18px}}
         @media (prefers-reduced-motion:reduce){.wallet-pointer,.wallet-cash{display:none!important}.google-button{transition:none}}
       `}</style>
@@ -84,10 +88,15 @@ export default function LoginScreen({ onSignIn }) {
           <div className="login-mark">₹</div>
           <h2>Welcome to Money Tracker</h2>
           <p className="login-card-copy">Your money deserves a little more intention. Sign in to pick up where your goals begin.</p>
-          <button className="google-button" onClick={onSignIn}>
+          <button className="google-button" disabled={busy} onClick={onSignIn}>
             <span dangerouslySetInnerHTML={{ __html: GOOGLE_LOGO }} style={{ display:'flex' }}/>
-            Continue with Google
+            {busy ? 'Connecting to Google…' : 'Continue with Google'}
           </button>
+          {error && <p role="alert" style={{color:'#ffd2cb',fontSize:13,marginBottom:0}}>{error}</p>}
+          <details className="login-privacy">
+            <summary>What Money Tracker stores</summary>
+            <p>Google is used to sign you in. Money Tracker stores the amounts, entries, and savings goals you add. It does not ask for bank credentials or connect to your bank.</p>
+          </details>
           <p className="login-security"><span>◆</span> Your account is protected by database-level Row Level Security. Your financial data stays isolated to your account.</p>
           <div className="login-divider"/>
           <p className="login-foot">Small choices. Steadier progress. Your pace.</p>

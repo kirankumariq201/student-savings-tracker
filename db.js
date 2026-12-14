@@ -55,6 +55,14 @@ export const updateJar = async (id, patch) =>
 export const deleteJar = async (id) =>
   must(await supabase.from('jars').delete().eq('id', id));
 
+export const saveSavingsChange = async (kind, entries = [], reverseId = null) =>
+  must(await supabase.rpc('save_savings_change', {
+    p_kind: kind,
+    p_entries: entries,
+    p_reverse_id: reverseId,
+    p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC',
+  }));
+
 /* ── QUICK LOGS ── */
 export const getQuickLogs = async () =>
   must(await supabase.from('quick_logs').select('*').order('position')) ?? [];

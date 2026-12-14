@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateDailyBudget } from './dailyBudget.js';
 
-const now = new Date('2026-12-12T12:00:00+05:30');
-const created = '2026-12-10T09:00:00+05:30';
-const txn = (type, amount, day, hour='12:00:00') => ({
-  type, amount, created_at: `${day}T${hour}+05:30`,
+const local = (day, hour = 12, minute = 0, second = 0) => new Date(2026, 11, day, hour, minute, second);
+const now = local(12);
+const created = local(10, 9);
+const txn = (type, amount, day) => ({
+  type, amount, created_at: local(Number(day.slice(-2))).toISOString(),
 });
 
 test('daily budget rollover regression suite', async t => {
@@ -58,11 +59,11 @@ test('daily budget rollover regression suite', async t => {
 
   await t.test('uses local calendar days and refreshes when now crosses midnight', () => {
     const before = calculateDailyBudget({
-      dailyLimit: 100, accountCreatedAt: created, now: new Date('2026-12-11T23:59:59+05:30'),
+      dailyLimit: 100, accountCreatedAt: created, now: local(11, 23, 59, 59),
       transactions: [txn('expense', 30, '2026-12-10')],
     });
     const after = calculateDailyBudget({
-      dailyLimit: 100, accountCreatedAt: created, now: new Date('2026-12-12T00:00:01+05:30'),
+      dailyLimit: 100, accountCreatedAt: created, now: local(12, 0, 0, 1),
       transactions: [txn('expense', 30, '2026-12-10')],
     });
     assert.equal(before.todayKey, '2026-12-11');
@@ -72,8 +73,8 @@ test('daily budget rollover regression suite', async t => {
 
   await t.test('does not grant a full day allowance before the account creation day', () => {
     const result = calculateDailyBudget({
-      dailyLimit: 100, accountCreatedAt: '2026-12-12T10:00:00+05:30',
-      now: new Date('2026-12-12T12:00:00+05:30'), transactions: [],
+      dailyLimit: 100, accountCreatedAt: local(12, 10),
+      now: local(12), transactions: [],
     });
     assert.equal(result.completedDays, 0);
     assert.equal(result.availableBudget, 100);

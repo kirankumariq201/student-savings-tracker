@@ -78,9 +78,10 @@ export const useStore = create((set, get) => ({
 
   deleteTxn: async (id) => {
     const prev = get().txns;
+    if (!prev.some(t => t.id === id && (t.type === "expense" || t.type === "income"))) return false;
     set({ txns: prev.filter(t => t.id !== id) });
-    try { await db.deleteTxn(id); }
-    catch (e) { console.error(e); set({ txns: prev, error: MSG }); }
+    try { await db.deleteTxn(id); return true; }
+    catch (e) { console.error(e); set({ txns: prev, error: MSG }); return false; }
   },
 
   addJar: async (jar) => {
@@ -104,6 +105,24 @@ export const useStore = create((set, get) => ({
     set({ jars: prev.map(j => j.id === id ? { ...j, current_balance } : j) });
     try { await db.updateJar(id, { current_balance }); }
     catch (e) { console.error(e); set({ jars: prev, error: MSG }); }
+  },
+
+  // Savings requests are not optimistic. Use the rows committed together
+  // by the database and leave the visible balances unchanged on failure.
+  saveSavings: async (kind, entries = [], reverseId = null) => {
+    const result = await db.saveSavingsChange(kind, entries.map(entry => ({
+      ...entry, id: crypto.randomUUID(),
+    })), reverseId);
+    const changed = new Map(result.jars.map(row => [row.id, normJar(row)]));
+    const newTxns = result.transactions.map(normTxn);
+    const touchedIds = new Set(newTxns.map(t => t.id));
+    if (result.removedId) touchedIds.add(result.removedId);
+    set(state => ({
+      jars: state.jars.map(j => changed.get(j.id) ?? j),
+      txns: [...newTxns, ...state.txns.filter(t => !touchedIds.has(t.id))]
+        .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)),
+    }));
+    return result;
   },
 
   setQuickLogs: async (rows) => {
