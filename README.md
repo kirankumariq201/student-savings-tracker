@@ -46,7 +46,7 @@ This repository currently uses a root-level Vite app. The older `src/` layout sh
 
 ## Run locally
 
-Requirements: Node.js 20 or later and npm.
+Requirements: Node.js 24 and npm.
 
 ```bash
 git clone https://github.com/kirankumariq201/student-savings-tracker.git
@@ -90,7 +90,14 @@ npm run build
 npm run preview
 ```
 
-A GitHub Actions workflow runs the production build on pushes and pull requests to `main`.
+GitHub Actions runs budget and analytics tests in UTC and India time, checks savings rollback against a synthetic PostgreSQL database, and builds the production bundle.
+
+### Savings rollout
+
+1. Apply the ordered SQL files in `supabase/migrations/` after the base schema on a new database. On an existing database, apply only migrations not already deployed.
+2. Apply `202612140001_atomic_savings.sql` to a test database before verifying the new frontend's deposits, multi-jar sweeps, and same-day reversals. The frontend must not ship before the RPC is available in its target database. Do not use real balances as fixtures.
+3. Run `npm test`, then verify Google sign-in, session restoration after reopening the same browser, and the 7/30/90-day controls at mobile and desktop widths with a dedicated test account.
+4. Apply the additive migration before deploying this branch to production. The previous frontend remains compatible with the added function if a frontend rollback is needed.
 
 ## Deploy
 

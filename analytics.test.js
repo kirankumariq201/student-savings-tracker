@@ -2,12 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildPeriodAnalytics } from './analytics.js';
 
+const localNoon = date => {
+  const [year, month, day] = date.split('-').map(Number);
+  return new Date(year, month - 1, day, 12);
+};
+
 const expense = (category, amount, date) => ({
-  type: 'expense', category, amount, created_at: date + 'T12:00:00+05:30',
+  type: 'expense', category, amount, created_at: localNoon(date).toISOString(),
 });
 
 test('analytics period filters bar, donut and funnel data consistently', async t => {
-  const now = new Date('2026-12-11T12:00:00+05:30');
+  const now = localNoon('2026-12-11');
   const rows = [
     expense('Food', 100, '2026-12-11'),
     expense('Travel', 50, '2026-12-08'),

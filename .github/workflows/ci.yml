@@ -18,8 +18,12 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
+      - name: Test budget and analytics (UTC)
+        run: TZ=UTC npm test
+      - name: Test budget and analytics (India)
+        run: TZ=Asia/Kolkata npm run test:budget
       - name: Build production bundle
         run: npm run build

@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useAuth } from './useAuth.js';
 import { useSync } from './useSync.js';
 import { useStore } from './useStore.js';
 import LoginScreen from './LoginScreen.jsx';
-import MainApp from './MainApp.jsx';
 import WelcomeCelebration from './WelcomeCelebration.jsx';
+
+const MainApp = lazy(() => import('./MainApp.jsx'));
 
 /* ── Savings-themed loading screen ──────────────────────── */
 function Splash({ text = 'Getting things ready…' }) {
@@ -63,6 +64,8 @@ function Splash({ text = 'Getting things ready…' }) {
 export default function App() {
   const { user, loading: authLoading, signInWithGoogle, signOut } = useAuth();
   const dataLoading = useStore(s => s.loading);
+  const [signingIn, setSigningIn] = useState(false);
+  const [signInError, setSignInError] = useState('');
   const [showWelcome, setShowWelcome] = useState(() => {
     try {
       const pending = sessionStorage.getItem('sst-google-login-pending') === '1';
@@ -73,25 +76,31 @@ export default function App() {
   useSync();
 
   const handleGoogleSignIn = async () => {
+    if (signingIn) return;
+    setSigningIn(true);
+    setSignInError('');
+    // The celebration flag is optional; blocked storage must not prevent sign-in.
+    try { sessionStorage.setItem('sst-google-login-pending', '1'); } catch {}
     try {
-      sessionStorage.setItem('sst-google-login-pending', '1');
       const result = await signInWithGoogle();
-      if (result?.error) sessionStorage.removeItem('sst-google-login-pending');
-    } catch (error) {
-      sessionStorage.removeItem('sst-google-login-pending');
-      throw error;
+      if (result?.error) throw result.error;
+    } catch {
+      try { sessionStorage.removeItem('sst-google-login-pending'); } catch {}
+      setSignInError('Could not start Google sign-in. Check your connection and try again.');
+    } finally {
+      setSigningIn(false);
     }
   };
 
   if (authLoading) return <Splash text="Checking session…" />;
-  if (!user) return <LoginScreen onSignIn={handleGoogleSignIn} />;
+  if (!user) return <LoginScreen onSignIn={handleGoogleSignIn} busy={signingIn} error={signInError} />;
   if (dataLoading) return <Splash text="Loading your data…" />;
 
-  return <>
+  return <Suspense fallback={<Splash text="Opening your dashboard…" />}>
     <MainApp onSignOut={signOut} userEmail={user.email} userAvatar={user.user_metadata?.avatar_url} accountCreatedAt={user.created_at} />
     {showWelcome && <WelcomeCelebration
       name={user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split('@')[0] || 'there'}
       onDone={() => setShowWelcome(false)}
     />}
-  </>;
+  </Suspense>;
 }

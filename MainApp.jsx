@@ -94,8 +94,6 @@ const dayLabel = iso => {
   if(d.toDateString()===y.toDateString()) return 'Yesterday';
   return d.toLocaleDateString('en-IN',{day:'numeric',month:'short'});
 };
-const spendEmoji = p => p>=80?'🤩':p>=65?'😊':p>=50?'🙂':p>=35?'😐':p>=20?'😕':p>=8?'😢':'😭';
-const spendMsg   = p => p>=80?'You\'re crushing it today!':p>=65?'Great spending control!':p>=50?'Doing well, keep it up':p>=35?'Getting a little tight':p>=20?'Slow down a bit':p>=8?'Running very low!':'Budget exhausted today 😬';
 
 /* ── CSS ────────────────────────────────────────────────────── */
 const CSS = `
@@ -112,6 +110,18 @@ const CSS = `
   ::-webkit-scrollbar{display:none}
   /* Shared visual system: restrained sizing and consistent component rhythm. */
   .app-shell{font-family:inherit;font-optical-sizing:auto;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;font-kerning:normal}
+  .today-brief{margin:-5px -3px 14px;padding:clamp(18px,4vw,30px);border-radius:21px;background:radial-gradient(ellipse at 100% 0%,#325454 0%,transparent 65%),#142a2e;color:#f3faf7;overflow:hidden}
+  .today-brief-top,.today-details{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+  .today-eyebrow{margin:0 0 7px;color:#b6d5c7;font-size:10px;letter-spacing:.12em;font-weight:750}
+  .today-brief h1{font-size:clamp(16px,3.5vw,22px);line-height:1.2;margin:0;font-weight:650}
+  .today-percent{padding:6px 9px;background:#214a42;color:#d5f5e5;border-radius:30px;font-size:11px;white-space:nowrap}
+  .today-amount{font-size:clamp(34px,8vw,62px);font-weight:800;line-height:1.12;margin:12px 0 14px;letter-spacing:-.06em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  .today-meter{height:7px;background:#365356;border-radius:10px;overflow:hidden}
+  .today-meter span{display:block;height:100%;border-radius:inherit;background:#a6e5c9}
+  .today-details{margin:9px 0 16px;color:#d2e4e0;font-size:12px}
+  .today-action{display:flex;gap:9px;justify-content:center;align-items:center;width:100%;min-height:44px;border:0;border-radius:12px;background:#b9f3d7;color:#153a30;cursor:pointer;font-size:14px;font-weight:800}
+  @media(max-width:480px){.today-brief{margin-left:-6px;margin-right:-6px}.analytics-page{padding-left:15px!important;padding-right:15px!important}.analytics-page button[aria-pressed]{min-height:44px}}
+  .today-action:focus-visible{outline:2px solid white;outline-offset:3px}
   .app-shell button{box-sizing:border-box;font-family:inherit;line-height:1.2;letter-spacing:inherit}
   .app-shell input,.app-shell select,.app-shell textarea{box-sizing:border-box;font-family:inherit;min-width:0}
   .app-shell svg{flex-shrink:0}
@@ -231,23 +241,6 @@ function BSOverlay({children,onClose}){return <div style={{position:'fixed',inse
 function COverlay({children,onClose}){return <div style={{position:'fixed',inset:0,zIndex:200,background:'rgba(10,10,30,.55)',display:'flex',alignItems:'center',justifyContent:'center',padding:20}} onClick={e=>e.target===e.currentTarget&&onClose()}>{children}</div>;}
 function MHead({title,onClose,T}){return <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'20px 20px 16px'}}><span style={{fontSize:18,fontWeight:800,color:T.text}}>{title}</span><button onClick={onClose} style={{background:'none',border:'none',fontSize:22,cursor:'pointer',color:T.muted}}>✕</button></div>;}
 
-/* ── GAUGE ──────────────────────────────────────────────────── */
-function Gauge({safe,limit,sym,T}){
-  const pct=Math.min(100,Math.max(0,limit>0?(safe/limit)*100:0));
-  const col=pct>50?T.mint:pct>25?T.amber:T.coral;
-  const fill=(pct/100)*263.9;
-  return <div style={{display:'flex',flexDirection:'column',alignItems:'center'}}>
-    <svg viewBox="0 0 200 112" style={{width:220,height:120,overflow:'visible'}}>
-      <path d="M 16 100 A 84 84 0 0 1 184 100" fill="none" stroke={T.bdr} strokeWidth="16" strokeLinecap="round"/>
-      <path d="M 16 100 A 84 84 0 0 1 184 100" fill="none" stroke={col} strokeWidth="8" strokeLinecap="round" opacity=".2" strokeDasharray={`${fill} 263.9`} style={{filter:'blur(5px)',transition:'stroke-dasharray .7s ease,stroke .4s'}}/>
-      <path d="M 16 100 A 84 84 0 0 1 184 100" fill="none" stroke={col} strokeWidth="16" strokeLinecap="round" strokeDasharray={`${fill} 263.9`} style={{transition:'stroke-dasharray .7s cubic-bezier(.4,0,.2,1),stroke .4s'}}/>
-      <text x="100" y="80" textAnchor="middle" fontSize="30" fontWeight="800" fill={T.text} fontFamily="-apple-system,sans-serif">{f(safe,sym)}</text>
-      <text x="100" y="97" textAnchor="middle" fontSize="9.5" fontWeight="600" fill={T.muted} fontFamily="-apple-system,sans-serif" letterSpacing="1.8">SAFE TO SPEND</text>
-    </svg>
-    <div style={{background:col+'1C',border:`1.5px solid ${col}44`,borderRadius:24,padding:'5px 18px',marginTop:-4,fontSize:12,fontWeight:700,color:pct>50?'#007A5E':pct>25?'#A36A00':'#B00020',transition:'all .4s'}}>{pct>50?'🌟 Looking Great!':pct>25?'🎯 Spend Wisely':'⚠️ Almost Gone!'}</div>
-  </div>;
-}
-
 /* ── BOTTOM NAV ─────────────────────────────────────────────── */
 function NavIcon({name}){
   const common={width:19,height:19,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true};
@@ -293,9 +286,10 @@ function DesktopNav({tab,setTab,T}){
 function TxnRow({t,onDelete,sym,T}){
   const [show,setShow]=useState(false);
   const cfg=CAT[t.category||t.cat]||CAT.Other;
+  const canDelete = t.type === 'expense' || t.type === 'income';
   const toggle=()=>setShow(s=>!s);
   return <div className="transaction-item ui-card" style={{marginBottom:8}}>
-    <div role="button" tabIndex={0} aria-expanded={show} aria-label={`${t.label}, ${t.category||t.cat}, ${t.type==='expense'?'expense':'income'} of ${sym}${t.amount||t.amt}. Toggle transaction actions.`} onClick={toggle} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle();}}} style={{display:'flex',alignItems:'center',gap:12,padding:'13px 14px',background:T.card,borderRadius:18,border:`1px solid ${show?T.coral+'55':T.bdr}`,cursor:'pointer',transition:'border .2s,background .2s,transform .2s',outlineOffset:3}}>
+    <div role="button" tabIndex={0} aria-expanded={show} aria-label={`${t.label}, ${t.category||t.cat}, ${t.type==='expense'?'expense':t.type==='income'?'income':'savings transfer'} of ${sym}${t.amount||t.amt}. Toggle transaction actions.`} onClick={toggle} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle();}}} style={{display:'flex',alignItems:'center',gap:12,padding:'13px 14px',background:T.card,borderRadius:18,border:`1px solid ${show?T.coral+'55':T.bdr}`,cursor:'pointer',transition:'border .2s,background .2s,transform .2s',outlineOffset:3}}>
       <div className="ui-transaction-icon" style={{background:cfg.a,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>{cfg.e}</div>
       <div style={{flex:1,minWidth:0}}>
         <div style={{fontSize:14,fontWeight:700,color:T.text,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{t.label}</div>
@@ -305,9 +299,9 @@ function TxnRow({t,onDelete,sym,T}){
       <div aria-hidden="true" style={{fontSize:12,color:T.muted,marginLeft:1,transform:show?'rotate(180deg)':'none',transition:'transform .2s'}}>⌄</div>
     </div>
     {show&&<div style={{animation:'slideReveal .2s ease',overflow:'hidden'}}>
-      <button onClick={()=>onDelete(t.id)} style={{width:'100%',padding:'10px 14px',marginTop:6,background:T.coralA,border:`1px solid ${T.coral}33`,borderRadius:13,fontSize:12,fontWeight:750,color:T.coral,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',gap:6}}>
+      {canDelete ? <button onClick={()=>onDelete(t.id)} style={{width:'100%',padding:'10px 14px',marginTop:6,background:T.coralA,border:`1px solid ${T.coral}33`,borderRadius:13,fontSize:12,fontWeight:750,color:T.coral,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',gap:6}}>
         <span aria-hidden="true">⌫</span> Delete transaction
-      </button>
+      </button> : <p style={{fontSize:12,color:T.muted,margin:'8px 14px 12px'}}>{t.type==='eodSweep'?'Undo today’s sweeps from Jars.':'Savings deposits stay linked to their jars.'}</p>}
     </div>}
   </div>;
 }
@@ -407,12 +401,20 @@ function TxnModal({onClose,onAdd,T,sym,initCat,initAmt,initLbl}){
 }
 
 /* ── MODAL: EOD SWEEP ───────────────────────────────────────── */
-function SweepModal({safe,jars,onSweep,onClose,T,sym}){
+function SweepModal({safe,jars,onSweep,onClose,T,sym,busy}){
   const [amounts,setAmounts]=useState({});
-  const total=Object.values(amounts).reduce((s,v)=>s+(parseFloat(v)||0),0);
+  const total=Object.values(amounts).reduce((s,v)=>s+Math.max(0,Math.round((Number(v)||0)*100)),0)/100;
   const rem=Math.max(0,safe-total);
   const setA=(id,v)=>setAmounts(p=>({...p,[id]:v}));
-  const autoFill=()=>{if(!jars.length)return;const needy=jars.filter(j=>j.current_balance<j.target_amount);if(!needy.length){setAmounts({[jars[0].id]:String(safe)});return;}const each=Math.floor(safe/needy.length);const res={};needy.forEach((j,i)=>{res[j.id]=i===needy.length-1?String(safe-each*(needy.length-1)):String(each);});setAmounts(res);};
+  const autoFill=()=>{
+    const eligible=jars.filter(j=>j.current_balance<j.target_amount);
+    const targets=eligible.length?eligible:jars.slice(0,1);
+    if(!targets.length)return;
+    const cents=Math.floor(safe*100+1e-7);
+    const base=Math.floor(cents/targets.length);
+    const remainder=cents%targets.length;
+    setAmounts(Object.fromEntries(targets.map((j,i)=>[j.id,((base+(i<remainder?1:0))/100).toFixed(2)])));
+  };
   return <BSOverlay onClose={onClose}><div style={{background:T.card,width:'100%',maxWidth:430,borderRadius:'28px 28px 0 0',maxHeight:'90vh',overflowY:'auto',animation:'slideUp .35s cubic-bezier(.4,0,.2,1)'}}>
     <MHead title="EOD Sweep" onClose={onClose} T={T}/>
     <div style={{padding:'0 20px 36px',display:'flex',flexDirection:'column',gap:12}}>
@@ -423,14 +425,14 @@ function SweepModal({safe,jars,onSweep,onClose,T,sym}){
         <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:10}}><span style={{fontSize:24}}>{j.icon}</span><div style={{flex:1}}><div style={{fontSize:14,fontWeight:700,color:T.text}}>{j.name}</div><div style={{fontSize:11,color:T.muted}}>{pct}% full · {sym}{j.current_balance}/{sym}{j.target_amount}</div></div></div>
         <div style={{display:'flex',gap:8}}><input type="number" placeholder="0" value={amounts[j.id]||''} onChange={e=>setA(j.id,e.target.value)} style={{flex:1,padding:'10px 14px',background:T.card,border:`1.5px solid ${amounts[j.id]?j.color:T.bdr}`,borderRadius:14,fontSize:18,fontWeight:700,color:j.color,outline:'none',boxSizing:'border-box'}}/><button onClick={()=>setA(j.id,String(Math.floor(rem+(parseFloat(amounts[j.id])||0))))} style={{padding:'10px 12px',background:j.color+'14',border:`1px solid ${j.color}33`,borderRadius:14,fontSize:11,fontWeight:700,color:j.color,cursor:'pointer'}}>Max</button></div>
       </div>;})}
-      <button disabled={total<=0||total>safe} onClick={()=>onSweep(amounts)} style={{padding:'16px',background:total>0&&total<=safe?`linear-gradient(135deg,${T.mint},#00C98E)`:'#ccc',border:'none',borderRadius:20,fontSize:15,fontWeight:700,color:total>0&&total<=safe?'#003D2E':'#999',cursor:total>0&&total<=safe?'pointer':'not-allowed'}}>✨ Sweep {sym}{Math.round(total)} to Vaults</button>
+      <button disabled={busy||total<=0||total>Math.round(safe*100)/100} onClick={()=>onSweep(amounts)} style={{padding:'16px',background:total>0&&total<=safe?`linear-gradient(135deg,${T.mint},#00C98E)`:'#ccc',border:'none',borderRadius:20,fontSize:15,fontWeight:700,color:total>0&&total<=safe?'#003D2E':'#999',cursor:total>0&&total<=safe?'pointer':'not-allowed'}}>{busy?'Saving…':'Sweep '+f(total,sym)+' to jars'}</button>
       <button onClick={onClose} style={{padding:'12px',background:'none',border:'none',fontSize:14,color:T.muted,cursor:'pointer'}}>Skip for now</button>
     </div>
   </div></BSOverlay>;
 }
 
 /* ── MODAL: DEPOSIT ─────────────────────────────────────────── */
-function DepositModal({jar,onDeposit,onClose,T,sym}){
+function DepositModal({jar,onDeposit,onClose,T,sym,busy}){
   const [amt,setAmt]=useState('');const val=parseFloat(amt)||0;
   return <COverlay onClose={onClose}><div style={{background:T.card,width:'100%',maxWidth:360,borderRadius:28,padding:24,animation:'popIn .35s cubic-bezier(.34,1.56,.64,1)',boxShadow:'0 28px 90px rgba(0,0,0,.28)'}} onClick={e=>e.stopPropagation()}>
     <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:18}}>
@@ -459,7 +461,7 @@ function DepositModal({jar,onDeposit,onClose,T,sym}){
       <div><div style={{fontSize:9,fontWeight:800,letterSpacing:1,color:T.muted}}>AFTER THIS DEPOSIT</div><div style={{fontSize:15,fontWeight:850,color:T.text,marginTop:3}}>{f((jar.current_balance||0)+val,sym)} <span style={{fontSize:11,color:T.muted,fontWeight:600}}>saved</span></div></div>
       <div style={{fontSize:17,fontWeight:900,color:T.mint}}>{Math.min(100,Math.round((((jar.current_balance||0)+val)/(jar.target_amount||1))*100))}%</div>
     </div>}
-    <button disabled={!Number.isFinite(val)||val<=0} onClick={()=>{if(val>0){onDeposit(jar.id,val);onClose();}}} style={{width:'100%',padding:'15px',background:val>0?`linear-gradient(135deg,${jar.color},${jar.color}CC)`:T.slate,border:'none',borderRadius:16,fontSize:15,fontWeight:850,color:val>0?'#fff':T.muted,cursor:val>0?'pointer':'not-allowed',boxShadow:val>0?`0 10px 24px ${jar.color}35`:'none',transition:'all .2s',marginBottom:7}}>Add {val>0?f(val,sym):'money'} to jar</button>
+    <button disabled={busy||!Number.isFinite(val)||val<=0} onClick={()=>onDeposit(jar.id,val)} style={{width:'100%',padding:'15px',background:val>0?`linear-gradient(135deg,${jar.color},${jar.color}CC)`:T.slate,border:'none',borderRadius:16,fontSize:15,fontWeight:850,color:val>0?'#fff':T.muted,cursor:val>0?'pointer':'not-allowed',boxShadow:val>0?`0 10px 24px ${jar.color}35`:'none',transition:'all .2s',marginBottom:7}}>Add {val>0?f(val,sym):'money'} to jar</button>
     <div style={{fontSize:10,color:T.muted,textAlign:'center'}}>Small steps make meaningful progress.</div>
   </div></COverlay>;
 }
@@ -581,7 +583,7 @@ function PremiumChartTooltip({ active, payload, sym }) {
 export default function MainApp({ onSignOut, userEmail, userAvatar, accountCreatedAt }) {
   /* ── store ── */
   const { txns, jars, quickLogs, settings,
-          addTxn, deleteTxn, addJar, deleteJar, updateJarBalance,
+          addTxn, deleteTxn, addJar, deleteJar, saveSavings,
           setQuickLogs, updateSettings, error, clearError } = useStore();
 
   /* ── local UI state ── */
@@ -590,6 +592,8 @@ export default function MainApp({ onSignOut, userEmail, userAvatar, accountCreat
   const dark = themePreference === 'dark' || (themePreference === 'system' && systemDark);
   const [tab,     setTab    ] = useState('home');
   const [modal,   setModal  ] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const savingsLock = useRef(false);
   const [aView,   setAView  ] = useState('bar');
   const [aRange, setARange] = useState(7);
   const [tapped,  setTapped ] = useState(null);
@@ -726,32 +730,49 @@ export default function MainApp({ onSignOut, userEmail, userAvatar, accountCreat
     else toast2(`✅ ${sym}${data.amount} logged to ${data.category}`);
     return true;
   };
+  const commitSavings = async (kind, entries, reverseId, onSaved) => {
+    if (savingsLock.current) return;
+    savingsLock.current = true;
+    setSaving(true);
+    try {
+      const result = await saveSavings(kind, entries, reverseId);
+      for (const saved of result.jars) {
+        const previous = jars.find(j => j.id === saved.id);
+        if (previous && kind !== 'reverse') {
+          checkMilestones(saved.id, previous.current_balance, Number(saved.current_balance), saved.target_amount);
+        }
+      }
+      onSaved();
+    } catch {
+      toast2('Could not confirm the save. Refresh and check your jar before retrying.');
+    } finally {
+      setSaving(false);
+      savingsLock.current = false;
+    }
+  };
   const handleDeposit = (jarId, amount) => {
-    const jar = jars.find(j=>j.id===jarId);
-    if(!jar)return;
-    checkMilestones(jarId, jar.current_balance, jar.current_balance+amount, jar.target_amount);
-    updateJarBalance(jarId, jar.current_balance+amount);
-    addTxn({amount,category:'Savings',label:`Deposit → ${jar.name}`,type:'vaultDeposit',jar_id:jarId});
-    toast2(`💰 ${sym}${amount} added to jar!`);
+    if (!Number.isFinite(amount) || amount < 0.01) return;
+    commitSavings('vaultDeposit', [{jar_id:jarId, amount}], null, () => {
+      setModal(null);
+      toast2(f(amount,sym) + ' added to your jar.');
+    });
   };
   const handleSweep = amounts => {
-    const sweeps=Object.entries(amounts).map(([id,v])=>({id,v:parseFloat(v)||0})).filter(s=>s.v>0);
-    const total2=sweeps.reduce((sum,sw)=>sum+sw.v,0);
-    sweeps.forEach(sw=>{
-      const jar=jars.find(j=>j.id===sw.id);if(!jar)return;
-      checkMilestones(sw.id,jar.current_balance,jar.current_balance+sw.v,jar.target_amount);
-      updateJarBalance(sw.id,jar.current_balance+sw.v);
-      addTxn({amount:sw.v,category:'Savings',label:`EOD Sweep → ${jar.name}`,type:'eodSweep',jar_id:sw.id});
+    const entries = Object.entries(amounts).filter(([,value]) => Number(value) > 0)
+      .map(([jar_id,value]) => ({jar_id, amount:Number(value)}));
+    const total = entries.reduce((sum,entry) => sum + Math.round(entry.amount * 100), 0) / 100;
+    if (!entries.length || total > Math.round(safe * 100) / 100) return;
+    commitSavings('eodSweep', entries, null, () => {
+      setModal(null);
+      toast2(f(total,sym) + ' saved across your jars. You can undo it today.');
     });
-    setModal(null);toast2(`✨ ${sym}${Math.round(total2)} swept to vaults! You can undo it today.`);
   };
   const handleReverseSweep = sweep => {
-    if(!sweep.jar_id||!isToday(sweep.created_at||sweep.ts)){toast2('Only today’s sweeps can be reversed.');return;}
-    const jar=jars.find(j=>j.id===sweep.jar_id);
-    if(!jar){toast2('The original jar no longer exists.');return;}
-    updateJarBalance(jar.id,Math.max(0,(jar.current_balance||0)-(sweep.amount||0)));
-    deleteTxn(sweep.id);
-    toast2(`${sym}${sweep.amount} sweep reversed and returned to today’s budget.`);
+    if (!sweep.jar_id || !isToday(sweep.created_at || sweep.ts)) {
+      toast2('Only today’s sweeps can be reversed.');
+      return;
+    }
+    commitSavings('reverse', [], sweep.id, () => toast2(f(sweep.amount,sym) + ' returned to today’s budget.'));
   };
   const handleDeleteJar = jar => {
     if(!window.confirm(`Delete “${jar.name}”? Its saved balance (${sym}${jar.current_balance||0}) will be removed from this tracker. This cannot be undone.`))return;
@@ -774,8 +795,6 @@ export default function MainApp({ onSignOut, userEmail, userAvatar, accountCreat
 
   /* ── RENDER TABS ── */
   const pct = availableBudget>0?Math.round((safe/availableBudget)*100):0;
-  const emoji = spendEmoji(pct);
-  const msg   = spendMsg(pct);
   const lpTimerRef = useRef(null);
 
   return <>
@@ -810,16 +829,24 @@ export default function MainApp({ onSignOut, userEmail, userAvatar, accountCreat
               </div>
               {/* Gauge card */}
               <div style={{background:T.card,borderRadius:28,padding:'18px 16px 20px',boxShadow:'0 4px 28px rgba(108,92,231,.10)',border:`1px solid ${T.bdr}`,marginBottom:16}}>
-                {/* Emotion strip — tied to DAILY safe-to-spend, not vault */}
-                <div style={{display:'flex',alignItems:'center',gap:10,background:T.slate,borderRadius:16,padding:'10px 14px',marginBottom:14}}>
-                  <span key={emoji} style={{fontSize:28,display:'inline-block',animation:'emojiBounce .45s cubic-bezier(.34,1.56,.64,1)'}}>{emoji}</span>
-                  <div style={{flex:1}}>
-                    <div style={{fontSize:13,fontWeight:700,color:T.text}}>{msg}</div>
-                    <div style={{fontSize:11,color:T.muted}}>Savings health: {Math.round(vaultPct)}% full</div>
+                <div className="today-brief">
+                  <div className="today-brief-top">
+                    <div>
+                      <p className="today-eyebrow">YOUR DAILY SPENDING PLAN</p>
+                      <h1>Safe to spend today</h1>
+                    </div>
+                    <span className="today-percent">{pct}% left</span>
                   </div>
-                  <div style={{background:T.violetA,borderRadius:12,padding:'4px 10px',fontSize:13,fontWeight:800,color:T.violet}}>{pct}%</div>
+                  <div className="today-amount">{f(safe,sym)}</div>
+                  <div className="today-meter" role="progressbar" aria-label="Daily budget remaining" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0,Math.min(100,pct))}><span style={{width:Math.max(0,Math.min(100,pct))+'%'}}/></div>
+                  <div className="today-details">
+                    <span>{f(todaySpend,sym)} used</span>
+                    <span>{f(availableBudget,sym)} available today</span>
+                  </div>
+                  <button className="today-action" onClick={()=>setModal({type:'txn',initCat:'Food',initAmt:'',initLbl:''})}>
+                    <span aria-hidden="true">＋</span> Log expense
+                  </button>
                 </div>
-                <Gauge safe={safe} limit={availableBudget} sym={sym} T={T}/>
                 <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,padding:'9px 12px',marginTop:2,marginBottom:8,borderRadius:13,background:rolloverBalance>0?T.mintA:rolloverBalance<0?T.amberA:T.slate,border:`1px solid ${rolloverBalance>0?T.mint+'30':rolloverBalance<0?T.amber+'30':T.bdr}`}}>
                   <span style={{fontSize:11,fontWeight:650,color:T.muted}}>{rolloverBalance>0?'Carried forward from previous days':rolloverBalance<0?'Previous-day overspend adjustment':'Previous-day balance'}</span>
                   <span style={{fontSize:12,fontWeight:850,color:rolloverBalance>0?T.mint:rolloverBalance<0?T.amber:T.muted,fontVariantNumeric:'tabular-nums'}}>{rolloverBalance>0?'+':rolloverBalance<0?'−':''}{f(Math.abs(rolloverBalance),sym)}</span>
@@ -857,7 +884,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar, accountCreat
               {txnGroups.length===0&&<div style={{padding:'28px 16px',textAlign:'center',background:T.card,borderRadius:20,border:`1px dashed ${T.bdr}`,color:T.muted,fontSize:13}}><div style={{fontSize:30,marginBottom:6}}>🧾</div>No spends yet — tap a Quick Log tile or ＋ to log your first one</div>}
               {txnGroups.map(([grp,items])=><div key={grp} style={{marginBottom:18}}>
                 <div style={{fontSize:10,fontWeight:700,color:T.muted,letterSpacing:2,marginBottom:8}}>{grp.toUpperCase()}</div>
-                {items.map(t=><TxnRow key={t.id} t={t} onDelete={id=>{deleteTxn(id);toast2('Transaction deleted');}} sym={sym} T={T}/>)}
+                {items.map(t=><TxnRow key={t.id} t={t} onDelete={async id=>{if(await deleteTxn(id))toast2('Transaction deleted');}} sym={sym} T={T}/>)}
               </div>)}
             </div>
             </div>
@@ -869,7 +896,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar, accountCreat
               <div><div className="savings-page-kicker">YOUR GOALS, MADE TANGIBLE</div><div style={{fontSize:26,fontWeight:850,color:T.text,letterSpacing:'-1px'}}>Savings <span style={{color:T.violet}}>Jars</span></div><div style={{fontSize:13,color:T.muted,marginTop:5}}>{f(totalSaved,sym)} saved <span style={{opacity:.55}}>·</span> {f(totalTarget,sym)} target</div></div>
               {safe>0&&<button onClick={openSweep} style={{background:`linear-gradient(135deg,${T.mint},#00C98E)`,border:'none',borderRadius:20,padding:'9px 16px',fontSize:13,fontWeight:700,color:'#003D2E',cursor:'pointer'}}>💸 {f(safe,sym)}</button>}
             </div>
-            {txns.filter(t=>t.type==='eodSweep'&&isToday(t.created_at||t.ts)&&t.jar_id).length>0&&<div style={{background:T.card,borderRadius:20,padding:14,marginBottom:14,border:`1px solid ${T.mint}44`}}><div style={{fontSize:13,fontWeight:800,color:T.text,marginBottom:8}}>↩️ Today’s sweeps · reversible until midnight</div>{txns.filter(t=>t.type==='eodSweep'&&isToday(t.created_at||t.ts)&&t.jar_id).map(t=><div key={t.id} style={{display:'flex',alignItems:'center',gap:8,padding:'7px 0',borderTop:`1px solid ${T.bdr}`}}><div style={{flex:1,fontSize:12,color:T.muted}}>{t.label} · {sym}{t.amount}</div><button onClick={()=>handleReverseSweep(t)} style={{background:T.coralA,border:`1px solid ${T.coral}44`,borderRadius:12,padding:'6px 10px',fontSize:11,fontWeight:700,color:T.coral,cursor:'pointer'}}>Undo sweep</button></div>)}</div>}
+            {txns.filter(t=>t.type==='eodSweep'&&isToday(t.created_at||t.ts)&&t.jar_id).length>0&&<div style={{background:T.card,borderRadius:20,padding:14,marginBottom:14,border:`1px solid ${T.mint}44`}}><div style={{fontSize:13,fontWeight:800,color:T.text,marginBottom:8}}>↩️ Today’s sweeps · reversible until midnight</div>{txns.filter(t=>t.type==='eodSweep'&&isToday(t.created_at||t.ts)&&t.jar_id).map(t=><div key={t.id} style={{display:'flex',alignItems:'center',gap:8,padding:'7px 0',borderTop:`1px solid ${T.bdr}`}}><div style={{flex:1,fontSize:12,color:T.muted}}>{t.label} · {sym}{t.amount}</div><button disabled={saving} onClick={()=>handleReverseSweep(t)} style={{background:T.coralA,border:`1px solid ${T.coral}44`,borderRadius:12,padding:'6px 10px',fontSize:11,fontWeight:700,color:T.coral,cursor:'pointer'}}>Undo sweep</button></div>)}</div>}
             <div style={{background:T.card,borderRadius:22,padding:'16px 18px',marginBottom:18,border:`1px solid ${T.bdr}`}}>
               <div style={{display:'flex',justifyContent:'space-between',marginBottom:10,alignItems:'center'}}><span style={{fontSize:13,fontWeight:600,color:T.muted}}>Overall progress</span><span style={{fontSize:14,fontWeight:800,color:T.violet}}>{Math.round(vaultPct)}%</span></div>
               <div style={{height:10,background:T.slate,borderRadius:8,overflow:'hidden'}}><div style={{height:'100%',width:`${vaultPct}%`,background:`linear-gradient(90deg,${T.violet},#9B8FFB)`,borderRadius:8,transition:'width 1s'}}/></div>
@@ -913,7 +940,7 @@ export default function MainApp({ onSignOut, userEmail, userAvatar, accountCreat
             </div>
             <div style={{fontSize:12,color:T.muted,marginBottom:10}}>Choose a time window · figures update with your transactions</div><div style={{display:'flex',gap:7,marginBottom:18}}>{[7,30,90].map(days=><button key={days} type="button" aria-pressed={aRange===days} onClick={()=>setARange(days)} style={{flex:1,minHeight:42,padding:'9px 8px',borderRadius:12,border:`1px solid ${aRange===days?T.violet:T.bdr}`,background:aRange===days?T.violetA:T.card,color:aRange===days?T.violet:T.muted,fontSize:12,fontWeight:800,cursor:'pointer',transition:'background .18s,border-color .18s,color .18s'}}>{days} days</button>)}</div>
             <div style={{display:'flex',background:T.slate,borderRadius:18,padding:4,marginBottom:20}}>
-              {[{id:'bar',l:'📊 Bar'},{id:'donut',l:'🍩 Donut'},{id:'funnel',l:'🔻 Funnel'}].map(v=><button key={v.id} onClick={()=>setAView(v.id)} style={{flex:1,padding:'9px 4px',border:'none',borderRadius:14,background:aView===v.id?T.card:'none',fontSize:12,fontWeight:700,color:aView===v.id?T.violet:T.muted,cursor:'pointer',transition:'all .25s',boxShadow:aView===v.id?'0 2px 8px rgba(108,92,231,.12)':'none'}}>{v.l}</button>)}
+              {[{id:'bar',l:'📊 Bar'},{id:'donut',l:'🍩 Donut'},{id:'funnel',l:'🔻 Funnel'}].map(v=><button key={v.id} aria-pressed={aView===v.id} onClick={()=>setAView(v.id)} style={{flex:1,padding:'9px 4px',border:'none',borderRadius:14,background:aView===v.id?T.card:'none',fontSize:12,fontWeight:700,color:aView===v.id?T.violet:T.muted,cursor:'pointer',transition:'all .25s',boxShadow:aView===v.id?'0 2px 8px rgba(108,92,231,.12)':'none'}}>{v.l}</button>)}
             </div>
             <div style={{background:T.card,borderRadius:26,padding:'22px 18px',marginBottom:22,border:`1px solid ${T.bdr}`,boxShadow:'0 14px 38px rgba(12,18,32,.045)'}}>
               {aView==='bar'&&<><div style={{fontSize:13,fontWeight:700,color:T.text,marginBottom:12,paddingLeft:8}}>Daily spending — last {aRange} days</div>
@@ -993,8 +1020,8 @@ export default function MainApp({ onSignOut, userEmail, userAvatar, accountCreat
         {/* ── MODALS ── */}
         {modal?.type==='limitReached'&&<COverlay onClose={()=>setModal(null)}><div style={{background:T.card,width:'100%',maxWidth:380,borderRadius:28,padding:24,animation:'popIn .3s ease'}} onClick={e=>e.stopPropagation()}><div style={{fontSize:38,textAlign:'center',marginBottom:8}}>🪙</div><div style={{fontSize:19,fontWeight:900,color:T.text,textAlign:'center',marginBottom:8}}>Daily limit reached</div><div style={{fontSize:13,color:T.muted,textAlign:'center',lineHeight:1.6,marginBottom:16}}>You have used all your available money for today. Add money to your daily budget before recording another expense.</div><div style={{background:T.inBg,borderRadius:14,padding:12,marginBottom:16,textAlign:'center'}}><div style={{fontSize:10,color:T.muted,fontWeight:700}}>AVAILABLE TODAY</div><div style={{fontSize:22,fontWeight:900,color:T.coral}}>{sym}{Math.round(safe*100)/100}</div></div><button onClick={()=>setModal({type:'txn',initCat:'Income',initLbl:'Money added'})} style={{width:'100%',padding:14,background:`linear-gradient(135deg,${T.violet},#9B8FFB)`,border:'none',borderRadius:16,fontSize:14,fontWeight:800,color:'#fff',cursor:'pointer',marginBottom:8}}>＋ Add money first</button><button onClick={()=>setModal(null)} style={{width:'100%',padding:11,background:'none',border:`1px solid ${T.bdr}`,borderRadius:14,fontSize:13,color:T.muted,cursor:'pointer'}}>Cancel</button></div></COverlay>}
         {modal?.type==='txn'&&<TxnModal onClose={()=>setModal(null)} onAdd={handleAddTxn} T={T} sym={sym} initCat={modal.initCat} initAmt={modal.initAmt} initLbl={modal.initLbl}/>} 
-        {modal==='sweep'&&<SweepModal safe={safe} jars={jars} onSweep={handleSweep} onClose={()=>setModal(null)} T={T} sym={sym}/>}
-        {modal?.type==='deposit'&&<DepositModal jar={modal.jar} onDeposit={handleDeposit} onClose={()=>setModal(null)} T={T} sym={sym}/>}
+        {modal==='sweep'&&<SweepModal safe={safe} jars={jars} onSweep={handleSweep} busy={saving} onClose={()=>{if(!saving)setModal(null);}} T={T} sym={sym}/>}
+        {modal?.type==='deposit'&&<DepositModal jar={modal.jar} onDeposit={handleDeposit} busy={saving} onClose={()=>{if(!saving)setModal(null);}} T={T} sym={sym}/>}
         {modal==='createJar'&&<CreateJarModal onClose={()=>setModal(null)} onCreate={handleCreateJar} T={T}/>}
         {modal?.type==='editQL'&&<QLEditModal item={modal.item} onSave={handleSaveQL} onDelete={handleDeleteQL} onClose={()=>setModal(null)} T={T}/>}
         {modal?.type==='badge'&&<BadgeModal badge={modal.badge} meta={BADGES_META.find(m=>m.id===modal.badge.badge_id)} onClose={()=>setModal(null)} T={T}/>}
