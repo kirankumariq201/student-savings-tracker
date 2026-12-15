@@ -133,6 +133,8 @@ const CSS = `
   .ui-stat-label{font-size:11px;line-height:1.3;font-weight:600}
   .ui-transaction-icon{width:42px!important;height:42px!important;border-radius:13px!important;font-size:18px!important}
   .ui-nav-icon svg{width:18px;height:18px}
+  .mobile-nav .ui-nav-icon svg{width:21px;height:21px;stroke-width:2.1}
+  .mobile-nav button:focus-visible{outline-offset:-3px}
   @media(max-width:380px){
     .ui-stat-label{font-size:10px}
     .ui-transaction-icon{width:38px!important;height:38px!important}
@@ -204,7 +206,7 @@ const CSS = `
     .home-quicklog .quick-log-tile{min-height:68px!important}
     .home-quicklog .quick-log-icon{font-size:18px!important}
     .home-recent{padding-left:12px!important;padding-right:12px!important}
-    .mobile-nav button span:last-child{font-size:9px!important}
+    .mobile-nav button span:last-child{font-size:10px!important}
     .app-fab{width:46px!important;height:46px!important;font-size:20px!important}
   }
   @media (max-width:350px){
@@ -256,10 +258,13 @@ function NavIcon({name}){
 function BottomNav({tab,setTab,T}){
   const items=[{id:'home',icon:'home',l:'Home'},{id:'jars',icon:'jars',l:'Jars'},{id:'analytics',icon:'analytics',l:'Analytics'},{id:'profile',icon:'profile',l:'Profile'}];
   return <div className="mobile-nav" style={{position:'fixed',bottom:0,left:'50%',transform:'translateX(-50%)',width:'100%',maxWidth:430,background:T.card+'F5',borderTop:`1px solid ${T.bdr}`,display:'flex',padding:'8px 0 20px',zIndex:100,backdropFilter:'blur(16px)'}}>
-    {items.map(it=><button key={it.id} onClick={()=>setTab(it.id)} aria-current={tab===it.id?"page":undefined} style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',gap:2,background:'none',border:'none',cursor:'pointer',padding:'4px 0',opacity:tab===it.id?1:.38,transition:'opacity .2s'}}>
-      <span className="ui-nav-icon" style={{display:"grid",placeItems:"center",width:22,height:22}}><NavIcon name={it.icon}/></span>
-      <span style={{fontSize:10,fontWeight:700,color:tab===it.id?T.violet:T.muted}}>{it.l}</span>
-    </button>)}
+    {items.map(it=>{
+      const active = tab === it.id;
+      return <button key={it.id} type="button" onClick={()=>setTab(it.id)} aria-current={active?"page":undefined} style={{flex:1,minHeight:44,display:'flex',flexDirection:'column',alignItems:'center',gap:2,background:'none',color:active?T.violet:T.text,border:'none',cursor:'pointer',padding:'4px 0'}}>
+        <span className="ui-nav-icon" style={{display:'grid',placeItems:'center',width:34,height:24,borderRadius:8,background:active?T.violetA:'transparent'}}><NavIcon name={it.icon}/></span>
+        <span style={{fontSize:10,fontWeight:active?800:650}}>{it.l}</span>
+      </button>;
+    })}
   </div>;
 }
 
@@ -498,13 +503,43 @@ function LimitModal({current,onSave,onClose,T,sym}){
   </div></COverlay>;
 }
 
+const PROFILE_CURRENCIES = [
+  ...CURRENCIES,
+  {label:'CAD CA$',sym:'CA$'},{label:'AUD A$',sym:'A$'},
+  {label:'SGD S$',sym:'S$'},{label:'JPY ¥',sym:'¥'},
+  {label:'SAR',sym:'SAR '},{label:'BDT ৳',sym:'৳'},
+  {label:'NPR रू',sym:'रू'},
+];
+
+function CurrencyPicker({value,T,onSelect}){
+  const selected=PROFILE_CURRENCIES.find(c=>c.sym===value);
+  const currencyButton=c=>{
+    const active=c.sym===value;
+    return <button key={c.sym} type="button" aria-pressed={active} onClick={()=>onSelect(c.sym)}
+      style={{minHeight:44,padding:'8px 6px',background:active?T.violetA:T.slate,color:active?T.violet:T.text,border:`1.5px solid ${active?T.violet:T.bdr}`,borderRadius:12,fontSize:12,fontWeight:750,cursor:'pointer'}}>{c.label}</button>;
+  };
+  return <div style={{padding:'14px 16px',background:T.card,borderRadius:18,marginBottom:8,border:`1px solid ${T.bdr}`}}>
+    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,marginBottom:10}}>
+      <span style={{fontSize:11,fontWeight:800,color:T.text}}>CURRENCY</span>
+      <span style={{fontSize:11,color:T.text}}>Selected: {selected?.label.split(' ')[0] ?? value}</span>
+    </div>
+    <div role="group" aria-label="Common currencies" style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:7}}>
+      {PROFILE_CURRENCIES.slice(0,3).map(currencyButton)}
+    </div>
+    <details style={{marginTop:7}}>
+      <summary style={{minHeight:44,alignContent:'center',padding:'0 3px',cursor:'pointer',fontSize:13,fontWeight:750,color:T.text}}> More currencies</summary>
+      <div role="group" aria-label="Additional currencies" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(66px,1fr))',gap:7}}>
+        {PROFILE_CURRENCIES.slice(3).map(currencyButton)}
+      </div>
+    </details>
+    <p style={{fontSize:11,color:T.text,marginTop:5}}>Changes the displayed currency; amounts are not converted.</p>
+  </div>;
+}
+
 /* ── SETTING ROW ────────────────────────────────────────────── */
 function SettingRow({label,value,prefix='',field,type,T,onChange}){
   const [editing,setEditing]=useState(false);const [val,setVal]=useState(String(value));
-  if(type==='currency')return <div style={{padding:'14px 16px',background:T.card,borderRadius:18,marginBottom:8,border:`1px solid ${T.bdr}`}}>
-    <div style={{fontSize:11,fontWeight:700,color:T.muted,marginBottom:10}}>CURRENCY</div>
-    <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{CURRENCIES.map(c=><button key={c.sym} onClick={()=>onChange(field,c.sym)} style={{padding:'8px 14px',background:value===c.sym?T.violet:T.slate,color:value===c.sym?'#fff':T.muted,border:`1.5px solid ${value===c.sym?T.violet:T.bdr}`,borderRadius:14,fontSize:13,fontWeight:700,cursor:'pointer'}}>{c.label}</button>)}</div>
-  </div>;
+  if(type==='currency')return <CurrencyPicker value={value} T={T} onSelect={sym=>onChange(field,sym)}/>;
   if(type==='toggle')return <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'14px 16px',background:T.card,borderRadius:18,marginBottom:8,border:`1px solid ${T.bdr}`}}>
     <span style={{fontSize:14,color:T.text,fontWeight:500}}>{label}</span>
     <button onClick={()=>onChange(field,!value)} style={{width:48,height:26,borderRadius:13,border:'none',cursor:'pointer',background:value?T.mint:'#CCC',position:'relative',transition:'background .3s'}}><div style={{position:'absolute',top:3,left:value?22:3,width:20,height:20,borderRadius:'50%',background:'#fff',transition:'left .3s'}}/></button>
