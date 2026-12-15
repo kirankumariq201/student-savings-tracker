@@ -2,6 +2,14 @@
 
 A simple, responsive money tracker for anyone. Track spending, set budgets, build savings goals, and understand where your money goes.
 
+## Install on Android
+
+1. Open [Money Tracker](https://moncker.vercel.app/) in Chrome. If the link opens inside LinkedIn, choose **Open in Chrome** first.
+2. Tap **⋮ → Add to Home screen → Install** (some Chrome versions show **Install app** directly).
+3. Open the **Money Tracker** icon. If asked, use your existing Google account.
+
+This is the same web app, not an APK. Sign-in and syncing still require an internet connection. The app intentionally does not add an offline cache for financial records.
+
 ## Features
 
 - Quick expense logging with editable presets
