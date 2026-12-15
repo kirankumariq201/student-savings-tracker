@@ -133,6 +133,8 @@ const CSS = `
   .ui-stat-label{font-size:11px;line-height:1.3;font-weight:600}
   .ui-transaction-icon{width:42px!important;height:42px!important;border-radius:13px!important;font-size:18px!important}
   .ui-nav-icon svg{width:18px;height:18px}
+  .mobile-nav .ui-nav-icon svg{width:21px;height:21px;stroke-width:2.1}
+  .mobile-nav button:focus-visible{outline-offset:-3px}
   @media(max-width:380px){
     .ui-stat-label{font-size:10px}
     .ui-transaction-icon{width:38px!important;height:38px!important}
@@ -204,7 +206,7 @@ const CSS = `
     .home-quicklog .quick-log-tile{min-height:68px!important}
     .home-quicklog .quick-log-icon{font-size:18px!important}
     .home-recent{padding-left:12px!important;padding-right:12px!important}
-    .mobile-nav button span:last-child{font-size:9px!important}
+    .mobile-nav button span:last-child{font-size:10px!important}
     .app-fab{width:46px!important;height:46px!important;font-size:20px!important}
   }
   @media (max-width:350px){
@@ -256,10 +258,13 @@ function NavIcon({name}){
 function BottomNav({tab,setTab,T}){
   const items=[{id:'home',icon:'home',l:'Home'},{id:'jars',icon:'jars',l:'Jars'},{id:'analytics',icon:'analytics',l:'Analytics'},{id:'profile',icon:'profile',l:'Profile'}];
   return <div className="mobile-nav" style={{position:'fixed',bottom:0,left:'50%',transform:'translateX(-50%)',width:'100%',maxWidth:430,background:T.card+'F5',borderTop:`1px solid ${T.bdr}`,display:'flex',padding:'8px 0 20px',zIndex:100,backdropFilter:'blur(16px)'}}>
-    {items.map(it=><button key={it.id} onClick={()=>setTab(it.id)} aria-current={tab===it.id?"page":undefined} style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',gap:2,background:'none',border:'none',cursor:'pointer',padding:'4px 0',opacity:tab===it.id?1:.38,transition:'opacity .2s'}}>
-      <span className="ui-nav-icon" style={{display:"grid",placeItems:"center",width:22,height:22}}><NavIcon name={it.icon}/></span>
-      <span style={{fontSize:10,fontWeight:700,color:tab===it.id?T.violet:T.muted}}>{it.l}</span>
-    </button>)}
+    {items.map(it=>{
+      const active = tab === it.id;
+      return <button key={it.id} type="button" onClick={()=>setTab(it.id)} aria-current={active?"page":undefined} style={{flex:1,minHeight:44,display:'flex',flexDirection:'column',alignItems:'center',gap:2,background:'none',color:active?T.violet:T.text,border:'none',cursor:'pointer',padding:'4px 0'}}>
+        <span className="ui-nav-icon" style={{display:'grid',placeItems:'center',width:34,height:24,borderRadius:8,background:active?T.violetA:'transparent'}}><NavIcon name={it.icon}/></span>
+        <span style={{fontSize:10,fontWeight:active?800:650}}>{it.l}</span>
+      </button>;
+    })}
   </div>;
 }
 
